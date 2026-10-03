@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource/atkinson-hyperlegible-next/400.css';
+import '@fontsource/atkinson-hyperlegible-next/700.css';
+import './globals.css';
 
-export const metadata = { title: 'Firstword', description: 'Email and SMS sequences for HubSpot and Quo.' };
+export const metadata = {
+  title: { default: 'Firstword', template: '%s | Firstword' },
+  description: 'Follow up with every lead by email and text, from HubSpot and Quo.',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif' }}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

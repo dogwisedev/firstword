@@ -5,7 +5,10 @@
 // Created lazily so importing this module never throws at build time.
 import { neon } from '@neondatabase/serverless';
 import { drizzle, type NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import * as schema from '../../db/schema';
+import * as appSchema from '../../db/schema';
+import * as authSchema from '../../db/auth-schema';
+
+const schema = { ...authSchema, ...appSchema };
 
 export type DB = NeonHttpDatabase<typeof schema>;
 let client: DB | null = null;

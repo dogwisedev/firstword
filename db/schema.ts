@@ -2,7 +2,7 @@
 //
 // Rules:
 //   1. Every customer-owned table has a NOT NULL tenant_id.
-//   2. IDs are text (random UUIDs) so tenants.id can equal the Better Auth organization id.
+//   2. IDs are text (random UUIDs). tenants.id is the Better Auth organization id.
 //   3. Sequence state lives HERE (enrollments), not in HubSpot properties. The engine finds
 //      due sends with one indexed query instead of a HubSpot search per tenant per run, and
 //      installing the app doesn't have to create properties in the customer's portal.
@@ -14,6 +14,7 @@ import {
   pgTable, pgEnum, text, integer, boolean, timestamp, jsonb, bigserial,
   uniqueIndex, index, primaryKey, smallint,
 } from 'drizzle-orm/pg-core';
+import { organization, user } from './auth-schema';
 
 const id = () => text('id').primaryKey().$defaultFn(() => crypto.randomUUID());
 const tenantId = () => text('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' });
@@ -39,7 +40,8 @@ export const messageStatus = pgEnum('message_status', ['sent', 'failed', 'bounce
 
 // ── Tenants ─────────────────────────────────────────────────────────────────
 export const tenants = pgTable('tenants', {
-  id: id(),
+  /** Same id as the Better Auth organization (the workspace). Deleting it deletes everything. */
+  id: text('id').primaryKey().references(() => organization.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
   status: tenantStatus('status').notNull().default('trialing'),
@@ -81,7 +83,7 @@ export const connections = pgTable('connections', {
   tenantId: tenantId(),
   provider: provider('provider').notNull(),
   /** Set for per-user connections (a rep's Gmail). Null for workspace-wide ones (HubSpot, Quo). */
-  userId: text('user_id'),
+  userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
   /** HubSpot portal id, Google email address, or Quo workspace id. */
   externalAccountId: text('external_account_id').notNull(),
   scopes: text('scopes').array().notNull().default(sql`ARRAY[]::text[]`),

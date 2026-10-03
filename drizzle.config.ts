@@ -4,7 +4,7 @@ import { defineConfig } from 'drizzle-kit';
 // connection; migrations should use it. Falls back to DATABASE_URL locally.
 export default defineConfig({
   dialect: 'postgresql',
-  schema: './db/schema.ts',
+  schema: ['./db/auth-schema.ts', './db/schema.ts'],
   out: './db/migrations',
   dbCredentials: {
     url: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || '',

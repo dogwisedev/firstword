@@ -1,0 +1,19 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/auth/session';
+import { LoginForm } from '@/components/auth-forms';
+
+export const metadata = { title: 'Log in' };
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  if (await getSession()) redirect('/app');
+  const sp = await searchParams;
+  const notice = sp.reset ? 'Password updated. Log in with your new password.' : undefined;
+  return (
+    <div className="auth-form">
+      <header><h1>Log in to Firstword</h1></header>
+      <LoginForm google={Boolean(process.env.GOOGLE_CLIENT_ID)} notice={notice} />
+      <p className="auth-foot">New to Firstword? <Link href="/signup">Create an account</Link></p>
+    </div>
+  );
+}

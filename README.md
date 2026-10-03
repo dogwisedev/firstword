@@ -8,6 +8,9 @@ Upstash Redis and QStash.
 - `app/` — Next.js pages and API routes
 - `db/` — Drizzle schema and migrations
 - `lib/core/` — database, Redis, encryption, limits, tenant context
+- `lib/auth/` — sign-up, login, sessions, workspaces (Better Auth)
+- `lib/email/` — the product's own emails (Resend)
+- `components/` — shared React components
 
 ## Setup
 
@@ -27,6 +30,8 @@ npm run dev        # then open http://localhost:3000/api/health
 
 ## Rules
 
+- A workspace is a Better Auth organization, and its id is the tenant id.
+- Pages call `requireWorkspace()`; API routes wrap handlers in `withWorkspace()`.
 - Every customer table has `tenant_id`; every Redis key goes through `tenantKey()`.
 - Customer configuration comes from the database via `ctx`, never from `process.env`.
 - Tokens are stored only through `encrypt()`, with `${tenantId}:${connectionId}` as context.

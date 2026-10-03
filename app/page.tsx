@@ -1,9 +1,17 @@
-// Placeholder. The marketing site replaces this in weeks 6–8.
+// Placeholder until the marketing site is built.
+import Link from 'next/link';
+
 export default function Home() {
   return (
-    <main style={{ maxWidth: 640, margin: '80px auto', padding: '0 24px' }}>
-      <h1>Firstword</h1>
-      <p>Email and SMS sequences for HubSpot and Quo.</p>
+    <main className="page">
+      <header>
+        <h1>Firstword</h1>
+        <p>Follow up with every lead by email and text, from HubSpot and Quo, and stop the moment they reply.</p>
+      </header>
+      <p style={{ display: 'flex', gap: '1rem' }}>
+        <Link className="btn btn-primary" href="/signup" style={{ width: 'auto' }}>Create an account</Link>
+        <Link className="btn btn-secondary" href="/login" style={{ width: 'auto' }}>Log in</Link>
+      </p>
     </main>
   );
 }

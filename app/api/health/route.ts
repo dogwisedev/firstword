@@ -28,8 +28,16 @@ export async function GET() {
       if (verify(sign('ping')) !== 'ping') throw new Error();
     }),
     cronSecret: process.env.CRON_SECRET ? 'ok' : 'missing',
+    authSecret: (process.env.BETTER_AUTH_SECRET?.length ?? 0) >= 32 ? 'ok' : 'missing',
+    appUrl: process.env.APP_URL ? 'ok' : 'missing',
+  } satisfies Record<string, Status>;
+
+  // Not needed for the app to run, but needed before real customers sign up.
+  const beforeLaunch = {
+    email: process.env.RESEND_API_KEY ? 'ok' : 'missing',
+    googleSignIn: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'ok' : 'missing',
   } satisfies Record<string, Status>;
 
   const ok = Object.values(checks).every(s => s === 'ok');
-  return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
+  return Response.json({ ok, checks, beforeLaunch }, { status: ok ? 200 : 503 });
 }
