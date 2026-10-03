@@ -8,6 +8,7 @@
     "auth": {
       "type": "oauth",
       "redirectUrls": [
+        "https://app.firstword.io/api/connections/hubspot/callback",
         "https://firstword-psi.vercel.app/api/connections/hubspot/callback",
         "http://localhost:3000/api/connections/hubspot/callback"
       ],
