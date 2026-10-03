@@ -8,12 +8,18 @@
     "auth": {
       "type": "oauth",
       "redirectUrls": [
-        "http://localhost:3000"
+        "https://firstword-psi.vercel.app/api/connections/hubspot/callback",
+        "http://localhost:3000/api/connections/hubspot/callback"
       ],
       "requiredScopes": [
         "oauth",
         "crm.objects.contacts.read",
-        "crm.objects.contacts.write"
+        "crm.objects.contacts.write",
+        "crm.objects.deals.read",
+        "crm.objects.owners.read",
+        "crm.schemas.contacts.read",
+        "crm.schemas.deals.read",
+        "sales-email-read"
       ],
       "optionalScopes": [],
       "conditionallyRequiredScopes": []
