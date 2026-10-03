@@ -10,7 +10,7 @@ Upstash Redis and QStash.
 - `lib/core/` — database, Redis, encryption, limits, tenant context
 - `lib/auth/` — sign-up, login, sessions, workspaces (Better Auth)
 - `lib/email/` — the product's own emails (Resend)
-- `lib/integrations/` — HubSpot (and later Quo, Gmail): OAuth, tokens, API calls
+- `lib/integrations/` — HubSpot and Gmail (Quo next): OAuth, encrypted tokens, API calls
 - `lib/sequences/` — sequence rules (validation, readiness) and storage
 - `lib/designs/` — marketing email designs: storage, HTML cleaning, plain-text version, spam check
 - `app/builder/` — the full-screen design builder (GrapesJS, bundled)

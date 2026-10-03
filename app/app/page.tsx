@@ -4,6 +4,7 @@ import { db, schema } from '@/lib/core/db';
 import { getHubSpotConnection } from '@/lib/integrations/hubspot/connection';
 import { hubspotConfigured } from '@/lib/integrations/hubspot/config';
 import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
+import { listGmailConnections } from '@/lib/integrations/google/connection';
 
 export const metadata = { title: 'Home' };
 
@@ -25,6 +26,7 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
   const canManage = role !== 'member';
 
   const hubspot = await getHubSpotConnection(ctx.tenantId);
+  const myGmail = (await listGmailConnections(ctx.tenantId)).find(m => m.userId === user.id);
   const senderCount = hubspot
     ? (await db().select({ n: count() }).from(schema.senders)
         .where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0
@@ -58,10 +60,10 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
           <p>Sends texts from your team&apos;s Quo numbers.</p>
           <button className="btn btn-secondary" disabled>Coming soon</button>
         </li>
-        <li>
-          <h3>Connect your Gmail</h3>
-          <p>Sends emails from your own address, so replies come straight to you.</p>
-          <button className="btn btn-secondary" disabled>Coming soon</button>
+        <li data-done={myGmail?.status === 'active' ? '' : undefined}>
+          <h3>{myGmail ? 'Your Gmail' : 'Connect your Gmail'}</h3>
+          <p>{myGmail?.status === 'active' ? `Connected as ${myGmail.externalAccountId}.` : myGmail ? 'Needs reconnecting.' : 'Sends emails from your own address, so replies come straight to you.'}</p>
+          <a className="btn btn-secondary" href="/app/senders">{myGmail?.status === 'active' ? 'Manage' : myGmail ? 'Reconnect' : 'Connect Gmail'}</a>
         </li>
       </ol>
     </main>
