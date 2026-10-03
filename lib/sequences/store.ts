@@ -74,7 +74,9 @@ export async function saveSequence(tenantId: string, id: string, s: SequenceInpu
     // Park positions out of the way first so reordering can't collide on (campaign, position).
     db().update(steps).set({ position: sql`-1000 - ${steps.position}` }).where(and(eq(steps.tenantId, tenantId), eq(steps.campaignId, id))),
     ...s.steps.map((st, i) => {
-      const v = { channel: st.channel, delayMinutes: st.delayMinutes, subject: st.channel === 'email' ? st.subject ?? '' : null, body: st.body, position: i + 1 };
+      const design = st.channel === 'email' && st.format === 'design';
+      const v = { channel: st.channel, delayMinutes: st.delayMinutes, subject: st.channel === 'email' ? st.subject ?? '' : null, body: design ? '' : st.body,
+        format: design ? 'design' as const : 'plain' as const, designId: design ? st.designId : null, position: i + 1 };
       return db().insert(steps).values({ id: stepIds[i]!, tenantId, campaignId: id, ...v })
         .onConflictDoUpdate({ target: steps.id, set: v, where: and(eq(steps.tenantId, tenantId), eq(steps.campaignId, id)) });
     }),

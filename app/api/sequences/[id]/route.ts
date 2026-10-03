@@ -3,6 +3,7 @@ import { fail, json, originCheck, readBody } from '@/lib/core/api';
 import { readinessProblems, sequenceInput } from '@/lib/sequences/rules';
 import { deleteSequence, folderBelongs, getSequence, saveSequence, senderBelongs, VersionConflictError } from '@/lib/sequences/store';
 import { audit } from '@/lib/core/audit';
+import { designsBelong } from '@/lib/designs/store';
 
 type P = { params: Promise<{ id: string }> };
 
@@ -24,6 +25,9 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
   // Steps and triggers must already belong to this sequence (or be new, without an id).
   const ownSteps = new Set(current.steps.map(s => s.id));
   if (body.steps.some(s => s.id && !ownSteps.has(s.id))) return fail(400, 'invalid', { problems: ['A step doesn’t belong to this sequence. Reload and try again.'] });
+
+  const designIds = body.steps.filter(s => s.format === 'design' && s.designId).map(s => s.designId!);
+  if (!(await designsBelong(ctx.tenantId, designIds))) return fail(400, 'invalid', { problems: ['A chosen design no longer exists. Choose another.'] });
 
   if (body.status === 'active') {
     const problems = readinessProblems(body);

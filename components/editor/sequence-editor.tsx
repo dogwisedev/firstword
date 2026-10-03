@@ -11,7 +11,7 @@ type ServerSeq = {
   senderRule: EState['senderRule']; fixedSenderId: string | null;
   sendStartMins: number | null; sendEndMins: number | null; sendDays: string[] | null;
   maxEnrollPerDay: number | null; maxSendsPerDay: number | null; stopOnReply: boolean;
-  steps: { id: string; channel: 'email' | 'sms'; delayMinutes: number; subject: string | null; body: string }[];
+  steps: { id: string; channel: 'email' | 'sms'; delayMinutes: number; subject: string | null; body: string; format: 'plain' | 'design'; designId: string | null }[];
   triggers: { id: string; kind: 'start' | 'stop'; object: 'contact' | 'deal'; conditions: EState['triggers'][number]['conditions'];
     mode: 'new_only' | 'include_existing'; allowReenroll: boolean; dealContacts: 'primary' | 'all'; active: boolean }[];
 };
@@ -20,7 +20,7 @@ const fromServer = (s: ServerSeq): EState => ({
   version: s.version, name: s.name, status: s.status, folderId: s.folderId, senderRule: s.senderRule, fixedSenderId: s.fixedSenderId,
   sendStartMins: s.sendStartMins, sendEndMins: s.sendEndMins, sendDays: s.sendDays as EState['sendDays'],
   maxEnrollPerDay: s.maxEnrollPerDay, maxSendsPerDay: s.maxSendsPerDay, stopOnReply: s.stopOnReply,
-  steps: s.steps.map(st => ({ k: st.id, id: st.id, channel: st.channel, delayMinutes: st.delayMinutes, subject: st.subject, body: st.body })),
+  steps: s.steps.map(st => ({ k: st.id, id: st.id, channel: st.channel, delayMinutes: st.delayMinutes, subject: st.subject, body: st.body, format: st.format, designId: st.designId })),
   triggers: s.triggers.map(t => ({ k: t.id, id: t.id, kind: t.kind, object: t.object, conditions: t.conditions, mode: t.mode, allowReenroll: t.allowReenroll, dealContacts: t.dealContacts, active: t.active })),
 });
 

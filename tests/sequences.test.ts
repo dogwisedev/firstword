@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
 import { sequenceInput, readinessProblems, smsSegments, tokensIn, brokenTokens, type SequenceInput } from '../lib/sequences/rules';
+type In = Partial<z.input<typeof sequenceInput>>;
 
-const base = (o: Partial<SequenceInput> = {}): SequenceInput => sequenceInput.parse({
+const base = (o: In = {}): SequenceInput => sequenceInput.parse({
   version: 1, name: 'Welcome', status: 'draft', folderId: null, senderRule: 'deal_owner', fixedSenderId: null,
   sendStartMins: null, sendEndMins: null, sendDays: null, maxEnrollPerDay: null, maxSendsPerDay: null, stopOnReply: true,
   steps: [{ channel: 'email', delayMinutes: 0, subject: 'Hi {{contact.firstname | there}}', body: 'Thanks for reaching out.' }],

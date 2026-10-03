@@ -266,3 +266,66 @@ a:hover { color: var(--go-hover); }
 .day-toggles button.on { background: var(--go); border-color: var(--go); color: #fff; }
 .card-danger { border-color: color-mix(in srgb, var(--error) 30%, var(--line)); }
 .trigger-card > .btn-quiet, .cond-group > .btn-quiet { justify-self: start; }
+
+/* ── Step type switch ──────────────────────────────────────────────────── */
+.seg { display: inline-flex; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+.seg button { background: none; border: 0; padding: 0.375rem 0.75rem; border-radius: 7px; font: 700 0.875rem/1 var(--font-body); color: var(--muted); cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(24, 33, 43, 0.12); }
+.badge-bad { background: var(--error-tint); color: var(--error); border-color: transparent; }
+
+/* ── Design library ────────────────────────────────────────────────────── */
+.design-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.design-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; }
+.design-thumb { display: block; height: 15rem; overflow: hidden; background: var(--paper); border-bottom: 1px solid var(--line); position: relative; }
+/* The email renders at full width, scaled down to fit the card. Clicks go to the link. */
+.thumb-frame { width: 640px; height: 960px; border: 0; transform: scale(0.4); transform-origin: 0 0; pointer-events: none; background: #fff; }
+.design-meta { padding: 0.875rem 1rem 1rem; display: grid; gap: 0.625rem; }
+.design-name { font-weight: 700; color: var(--ink); text-decoration: none; }
+.design-panel { display: grid; gap: 0.75rem; }
+.design-preview { height: 16rem; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.thumb-step { transform: scale(0.5); width: 640px; height: 640px; }
+
+/* ── Builder ───────────────────────────────────────────────────────────── */
+.builder { height: 100dvh; display: flex; flex-direction: column; background: var(--surface); }
+.builder-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.builder-bar .spacer { flex: 1; }
+.builder-name { font-size: 1.125rem; flex: 0 1 20rem; }
+.builder-note { margin: 0.5rem 1rem 0; }
+.builder-loading { padding: 2rem; color: var(--muted); }
+.builder-canvas { flex: 1; min-height: 0; }
+
+/* ── Modals ────────────────────────────────────────────────────────────── */
+.modal-back { position: fixed; inset: 0; background: rgba(24, 33, 43, 0.45); display: grid; place-items: center; padding: 1rem; z-index: 50; }
+.modal { background: var(--surface); border-radius: 14px; width: min(42rem, 100%); max-height: 92dvh; overflow: auto; padding: 1.25rem 1.5rem 1.5rem; display: grid; gap: 1rem; }
+.modal-wide { width: min(68rem, 100%); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.code { font: 0.8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.preview-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.preview-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .preview-grid { grid-template-columns: minmax(0, 1fr) 18rem; } }
+.preview-stage { display: grid; gap: 0.5rem; justify-items: center; background: var(--paper); border-radius: var(--radius); padding: 1rem; }
+.safe-frame { height: 62dvh; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.plain-text { white-space: pre-wrap; font: 0.9375rem/1.6 var(--font-body); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; width: 100%; max-height: 62dvh; overflow: auto; margin: 0; }
+.preview-findings { display: grid; gap: 0.5rem; align-content: start; }
+.preview-findings ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+.finding { padding: 0.625rem 0.75rem; border-radius: 8px; font-size: 0.9375rem; border-left: 3px solid var(--line); background: var(--paper); }
+.finding-high { border-left-color: var(--error); }
+.finding-medium { border-left-color: #C98A1B; }
+
+/* GrapesJS panels in Firstword colours (its four theme classes). */
+.builder .gjs-one-bg { background-color: var(--surface); }
+.builder .gjs-two-color { color: var(--ink); }
+.builder .gjs-three-bg { background-color: var(--go); color: #fff; }
+.builder .gjs-four-color, .builder .gjs-four-color-h:hover { color: var(--go); }
+.builder .gjs-pn-panel, .builder .gjs-pn-views-container, .builder .gjs-pn-views { border-color: var(--line); }
+.builder .gjs-pn-views-container { box-shadow: inset 1px 0 0 var(--line); }
+.builder .gjs-pn-commands, .builder .gjs-pn-options, .builder .gjs-pn-devices-c { box-shadow: 0 1px 0 var(--line); }
+.builder .gjs-block { border-color: var(--line); border-radius: 8px; box-shadow: none; }
+.builder .gjs-block:hover { color: var(--go); border-color: var(--go); }
+.builder .gjs-sm-sector-title, .builder .gjs-layer-title, .builder .gjs-block-category .gjs-title { background-color: var(--paper); border-color: var(--line); }
+.builder .gjs-field { background-color: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+.builder .gjs-cv-canvas { background-color: var(--paper); }

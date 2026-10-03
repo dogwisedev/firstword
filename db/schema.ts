@@ -37,6 +37,9 @@ export const dealContacts = pgEnum('deal_contacts', ['primary', 'all']);
 export const triggerAction = pgEnum('trigger_action', ['enrolled', 'skipped', 'stopped']);
 export const enrollmentStatus = pgEnum('enrollment_status', ['active', 'paused', 'completed', 'stopped', 'failed']);
 export const messageStatus = pgEnum('message_status', ['sent', 'failed', 'bounced']);
+/** plain: a written email or text. design: a marketing email built in the designer. */
+export const stepFormat = pgEnum('step_format', ['plain', 'design']);
+export const designSource = pgEnum('design_source', ['builder', 'html']);
 
 // ── Tenants ─────────────────────────────────────────────────────────────────
 export const tenants = pgTable('tenants', {
@@ -149,6 +152,22 @@ export const campaigns = pgTable('campaigns', {
   updatedAt: updatedAt(),
 }, t => [index('campaigns_tenant_idx').on(t.tenantId, t.status)]);
 
+/** Marketing email designs. `project` reopens it in the builder; `html` is what gets sent. */
+export const designs = pgTable('designs', {
+  id: id(),
+  tenantId: tenantId(),
+  name: text('name').notNull(),
+  project: jsonb('project').$type<Record<string, unknown>>(),
+  html: text('html').notNull().default(''),
+  text: text('text').notNull().default(''),
+  /** builder: made or last saved in the builder. html: imported and never opened in it. */
+  source: designSource('source').notNull().default('builder'),
+  score: integer('score'),
+  version: integer('version').notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [index('designs_tenant_idx').on(t.tenantId, t.updatedAt)]);
+
 export const campaignSteps = pgTable('campaign_steps', {
   id: id(),
   tenantId: tenantId(),
@@ -159,6 +178,9 @@ export const campaignSteps = pgTable('campaign_steps', {
   delayMinutes: integer('delay_minutes').notNull().default(0),
   subject: text('subject'),                         // email only
   body: text('body').notNull(),                     // plain text with {{tokens}}
+  format: stepFormat('format').notNull().default('plain'),
+  /** Set when format is 'design'. A design in use can't be deleted. */
+  designId: text('design_id').references(() => designs.id, { onDelete: 'no action' }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('campaign_steps_position_uq').on(t.campaignId, t.position)]);

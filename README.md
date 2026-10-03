@@ -12,6 +12,8 @@ Upstash Redis and QStash.
 - `lib/email/` — the product's own emails (Resend)
 - `lib/integrations/` — HubSpot (and later Quo, Gmail): OAuth, tokens, API calls
 - `lib/sequences/` — sequence rules (validation, readiness) and storage
+- `lib/designs/` — marketing email designs: storage, HTML cleaning, plain-text version, spam check
+- `app/builder/` — the full-screen design builder (GrapesJS, bundled)
 - `components/` — shared React components; `components/editor/` is the sequence editor
 
 ## Setup

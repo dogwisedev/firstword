@@ -2,19 +2,25 @@
 import { useRef } from 'react';
 import { LIMITS, smsSegments, SENDER_FIELDS } from '@/lib/sequences/rules';
 import { newKey, type EStep, type Props } from './types';
+import { DesignPanel } from './design-panel';
 
 const UNITS = [{ label: 'days', m: 1440 }, { label: 'hours', m: 60 }, { label: 'minutes', m: 1 }] as const;
 function splitDelay(mins: number) {
   const u = UNITS.find(u => mins % u.m === 0 && mins >= u.m) ?? UNITS[2];
   return { n: mins / u.m, unit: u.m };
 }
+type Kind = 'email' | 'marketing' | 'sms';
+const KIND = { email: { channel: 'email', format: 'plain' }, marketing: { channel: 'email', format: 'design' }, sms: { channel: 'sms', format: 'plain' } } as const;
+const KIND_LABEL: Record<Kind, string> = { email: 'Email', marketing: 'Marketing', sms: 'Text' };
+const kindOf = (s: EStep): Kind => (s.channel === 'sms' ? 'sms' : s.format === 'design' ? 'marketing' : 'email');
+
 const MAX_WAIT = LIMITS.waitDays * 1440;
 const SENDER_LABELS: Record<string, string> = { first_name: 'First name', name: 'Full name', email: 'Email', booking_link: 'Booking link' };
 
 export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChange: (s: EStep[]) => void; props: Props }) {
   const update = (i: number, patch: Partial<EStep>) => onChange(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => { const n = [...steps]; [n[i], n[i + d]] = [n[i + d]!, n[i]!]; onChange(n); };
-  const add = (channel: 'email' | 'sms') => onChange([...steps, { k: newKey(), channel, delayMinutes: steps.length ? 1440 : 0, subject: channel === 'email' ? '' : null, body: '' }]);
+  const add = (kind: Kind) => onChange([...steps, { k: newKey(), ...KIND[kind], delayMinutes: steps.length ? 1440 : 0, subject: kind === 'sms' ? null : '', body: '', designId: null }]);
 
   return (
     <div className="steps">
@@ -29,6 +35,7 @@ export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChan
       </ol>
       <div className="step-add">
         <button type="button" className="btn btn-secondary btn-auto" onClick={() => add('email')}>+ Email</button>
+        <button type="button" className="btn btn-secondary btn-auto" onClick={() => add('marketing')}>+ Marketing email</button>
         <button type="button" className="btn btn-secondary btn-auto" onClick={() => add('sms')}>+ Text</button>
       </div>
     </div>
@@ -43,7 +50,8 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const lastFocus = useRef<'subject' | 'body'>('body');
   const { n, unit } = splitDelay(step.delayMinutes);
-  const sms = step.channel === 'sms' ? smsSegments(step.body) : null;
+  const kind = kindOf(step);
+  const sms = kind === 'sms' ? smsSegments(step.body) : null;
   const id = `step-${step.k}`;
 
   function insert(token: string) {
@@ -60,7 +68,13 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
     <article className="card step-card" aria-labelledby={`${id}-title`}>
       <header className="step-top">
         <span className="step-num" aria-hidden="true">{index + 1}</span>
-        <h3 id={`${id}-title`}>{step.channel === 'email' ? 'Email' : 'Text'}</h3>
+        <h3 id={`${id}-title`} className="sr-only">Step {index + 1}: {KIND_LABEL[kind]}</h3>
+        <div className="seg" role="radiogroup" aria-label={`Step ${index + 1} type`}>
+          {(['email', 'marketing', 'sms'] as const).map(k => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''}
+              onClick={() => onChange({ ...KIND[k], subject: k === 'sms' ? null : step.subject ?? '' })}>{KIND_LABEL[k]}</button>
+          ))}
+        </div>
         <div className="step-tools">
           <button type="button" className="icon-btn" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move step ${index + 1} up`}>↑</button>
           <button type="button" className="icon-btn" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move step ${index + 1} down`}>↓</button>
@@ -85,13 +99,14 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
             onFocus={() => (lastFocus.current = 'subject')} onChange={e => onChange({ subject: e.target.value })} />
         </div>
       )}
-      <div className="field">
+      {kind === 'marketing' ? <DesignPanel designId={step.designId} onChange={designId => onChange({ designId })} /> : <div className="field">
         <label htmlFor={`${id}-body`}>Message</label>
         <textarea id={`${id}-body`} ref={bodyRef} className="input textarea" rows={step.channel === 'email' ? 8 : 4} value={step.body}
           onFocus={() => (lastFocus.current = 'body')} onChange={e => onChange({ body: e.target.value })} />
-      </div>
+      </div>}
 
       <footer className="step-foot">
+        {kind === 'marketing' ? <span className="hint">Add fields to the design in the builder. The subject can use fields too.</span> : null}
         <FieldPicker props={props} onPick={insert} />
         {sms && <span className={`hint ${sms.chars > 1600 ? 'text-error' : ''}`}>
           {sms.chars} characters, {sms.segments} {sms.segments === 1 ? 'text' : 'texts'}{sms.unicode ? ' (emoji or special characters use more)' : ''}

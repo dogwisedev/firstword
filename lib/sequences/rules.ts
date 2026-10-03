@@ -26,6 +26,9 @@ const step = z.object({
   delayMinutes: z.number().int().min(0).max(365 * 24 * 60, 'A wait can be at most 365 days.'),
   subject: z.string().max(200).nullable().default(null),
   body: z.string().max(20000).default(''),
+  /** 'design' = marketing email built in the designer (email only). */
+  format: z.enum(['plain', 'design']).default('plain'),
+  designId: z.string().nullable().default(null),
 });
 
 const trigger = z.object({
@@ -94,8 +97,10 @@ export function readinessProblems(s: SequenceInput): string[] {
 
   s.steps.forEach((st, i) => {
     const n = `Step ${i + 1}`;
+    const design = st.channel === 'email' && st.format === 'design';
     if (st.channel === 'email' && !st.subject?.trim()) p.push(`${n} needs a subject.`);
-    if (!st.body.trim()) p.push(`${n} needs a message.`);
+    if (design && !st.designId) p.push(`${n} needs a design. Choose one or create a new one.`);
+    if (!design && !st.body.trim()) p.push(`${n} needs a message.`);
     if (st.channel === 'sms' && [...st.body].length > LIMITS.smsChars) p.push(`${n} is longer than ${LIMITS.smsChars} characters.`);
     for (const t of [...brokenTokens(st.subject ?? ''), ...brokenTokens(st.body)]) p.push(`${n}: ${t} isn't a field. Use the Insert field menu.`);
     for (const t of [...tokensIn(st.subject ?? ''), ...tokensIn(st.body)]) {
