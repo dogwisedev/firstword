@@ -41,13 +41,13 @@ describe('readiness', () => {
 });
 
 describe('validation', () => {
-  it('enforces HubSpot\'s condition limits', () => {
+  it('keeps room for the engine\'s own condition within HubSpot\'s limits', () => {
     const c = { property: 'x', operator: 'known' as const };
     const t = (groups: unknown[][]) => ({ kind: 'start', object: 'contact', conditions: groups });
-    expect(() => base({ triggers: [t([Array(7).fill(c)])] as never })).toThrow();
+    expect(() => base({ triggers: [t([Array(6).fill(c)])] as never })).toThrow();
     expect(() => base({ triggers: [t(Array(6).fill([c]))] as never })).toThrow();
-    expect(() => base({ triggers: [t([Array(6).fill(c), Array(6).fill(c), Array(6).fill(c), [c]])] as never })).toThrow(/18/);
-    expect(() => base({ triggers: [t([Array(6).fill(c), Array(6).fill(c), Array(6).fill(c)])] as never })).not.toThrow();
+    expect(() => base({ triggers: [t([Array(5).fill(c), Array(5).fill(c), Array(4).fill(c)])] as never })).toThrow(/13/);
+    expect(() => base({ triggers: [t([Array(5).fill(c), Array(5).fill(c), Array(3).fill(c)])] as never })).not.toThrow();
   });
   it('rejects an empty name', () => expect(() => base({ name: '  ' })).toThrow(/name/));
 });

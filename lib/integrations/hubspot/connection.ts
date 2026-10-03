@@ -10,6 +10,7 @@ import { acquireLock } from '../../core/redis';
 import { tenantKey } from '../../core/keys';
 import { exchangeCode, refreshTokens, revokeRefreshToken, tokenInfo, HubSpotAuthError } from './oauth';
 import { HUBSPOT_SCOPES } from './config';
+import { isUniqueViolation } from '../../core/errors';
 
 export type HubSpotConnection = typeof schema.connections.$inferSelect;
 
@@ -70,7 +71,7 @@ export async function connectHubSpot(input: { tenantId: string; userId: string; 
     ]);
   } catch (err) {
     // Another workspace claimed the same portal between our check and this write.
-    if (String((err as { message?: string }).message ?? err).includes('tenants_hubspot_portal_uq')) throw new HubSpotConnectError('portal_taken');
+    if (isUniqueViolation(err, 'tenants_hubspot_portal_uq')) throw new HubSpotConnectError('portal_taken');
     throw err;
   }
   return { hubId: info.hubId, hubDomain: info.hubDomain };

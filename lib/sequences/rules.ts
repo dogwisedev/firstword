@@ -8,8 +8,11 @@ export const OPERATORS = ['eq', 'neq', 'contains', 'known', 'unknown', 'gt', 'lt
 export const NO_VALUE: ReadonlySet<string> = new Set(['known', 'unknown']);
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-/** HubSpot search allows 5 OR-groups, 6 conditions per group, 18 conditions in total. */
-export const LIMITS = { groups: 5, perGroup: 6, total: 18, steps: 20, triggers: 10, smsChars: 1600, perDay: 100000, waitDays: 365 } as const;
+/**
+ * HubSpot search allows 5 OR-groups, 6 conditions per group, 18 in total. The engine adds one
+ * hidden "modified since last check" condition to every group, so people get 5 and 13.
+ */
+export const LIMITS = { groups: 5, perGroup: 5, total: 13, steps: 20, triggers: 10, smsChars: 1600, perDay: 100000, waitDays: 365 } as const;
 
 const condition = z.object({
   property: z.string().trim().max(100),

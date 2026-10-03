@@ -12,6 +12,7 @@ Upstash Redis and QStash.
 - `lib/email/` — the product's own emails (Resend)
 - `lib/integrations/` — HubSpot and Gmail (Quo next): OAuth, encrypted tokens, API calls
 - `lib/sequences/` — sequence rules (validation, readiness) and storage
+- `lib/engine/` — the sending engine: 5-minute dispatch (Vercel Cron → QStash, one job per workspace), triggers
 - `lib/designs/` — marketing email designs: storage, HTML cleaning, plain-text version, spam check
 - `app/builder/` — the full-screen design builder (GrapesJS, bundled)
 - `components/` — shared React components; `components/editor/` is the sequence editor
@@ -31,6 +32,8 @@ npm run dev        # then open http://localhost:3000/api/health
 ```
 
 `/api/health` returns `ok` for each piece once its account and env vars are in place.
+
+Run one workspace's engine by hand: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" -H 'Content-Type: application/json' -d '{"tenantId":"…"}' https://app.firstword.io/api/jobs/tenant-run`
 
 ## Rules
 
