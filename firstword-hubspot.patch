@@ -1,0 +1,798 @@
+From 5d5cfe9a83c6c54ee76a85bab7836e277db73fb6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 3 Oct 2026 13:55:21 +0000
+Subject: [PATCH] Connect HubSpot
+
+- OAuth install flow: /api/connections/hubspot/start and /callback, with a signed,
+  10-minute state bound to the workspace, the user and a browser cookie
+- Tokens encrypted per connection; refreshed automatically under a lock;
+  an uninstalled app marks the connection 'needs_reauth'
+- One portal per workspace and one workspace per portal
+- On connect: HubSpot users imported as senders, portal timezone set as default
+- Disconnect (owners/admins, same-origin only) revokes the token at HubSpot
+- hubspotFetch(): retries once on 401 (refresh) and once on 429
+- Home page: Connect / Disconnect / Reconnect, with clear error messages
+- Audit log entries for connect and disconnect
+- HubSpot app renamed to Firstword with a real description
+- 9 new tests, incl. a check that code scopes match the HubSpot app config
+---
+ .env.example                                  |   6 +-
+ README.md                                     |   1 +
+ app/api/connections/hubspot/callback/route.ts |  46 ++++++
+ .../connections/hubspot/disconnect/route.ts   |  13 ++
+ app/api/connections/hubspot/start/route.ts    |  21 +++
+ app/api/health/route.ts                       |   1 +
+ app/app/page.tsx                              |  48 +++++-
+ app/globals.css                               |   2 +
+ components/hubspot-connection.tsx             |  20 +++
+ hubspot/src/app/app-hsmeta.json               |   6 +-
+ lib/core/audit.ts                             |  10 ++
+ lib/core/http.ts                              |  10 ++
+ lib/integrations/hubspot/api.ts               |  48 ++++++
+ lib/integrations/hubspot/config.ts            |  43 ++++++
+ lib/integrations/hubspot/connection.ts        | 138 ++++++++++++++++++
+ lib/integrations/hubspot/oauth.ts             |  84 +++++++++++
+ lib/integrations/hubspot/sync.ts              |  33 +++++
+ tests/hubspot.test.ts                         |  69 +++++++++
+ 18 files changed, 589 insertions(+), 10 deletions(-)
+ create mode 100644 app/api/connections/hubspot/callback/route.ts
+ create mode 100644 app/api/connections/hubspot/disconnect/route.ts
+ create mode 100644 app/api/connections/hubspot/start/route.ts
+ create mode 100644 components/hubspot-connection.tsx
+ create mode 100644 lib/core/audit.ts
+ create mode 100644 lib/core/http.ts
+ create mode 100644 lib/integrations/hubspot/api.ts
+ create mode 100644 lib/integrations/hubspot/config.ts
+ create mode 100644 lib/integrations/hubspot/connection.ts
+ create mode 100644 lib/integrations/hubspot/oauth.ts
+ create mode 100644 lib/integrations/hubspot/sync.ts
+ create mode 100644 tests/hubspot.test.ts
+
+diff --git a/.env.example b/.env.example
+index 50800ff..28c0af4 100644
+--- a/.env.example
++++ b/.env.example
+@@ -32,4 +32,8 @@ CEILING_EMAILS_PER_SENDER_PER_DAY=1500
+ CEILING_TEXTS_PER_NUMBER_PER_DAY=500
+ CEILING_ENROLLMENTS_PER_CAMPAIGN_PER_DAY=5000
+ 
+-# Later: QSTASH_*, HUBSPOT_CLIENT_*, QUO_CLIENT_*, STRIPE_*
++# HubSpot app (Development → Projects → Firstword → Auth)
++HUBSPOT_CLIENT_ID=
++HUBSPOT_CLIENT_SECRET=
++
++# Later: QSTASH_*, QUO_CLIENT_*, STRIPE_*
+diff --git a/README.md b/README.md
+index 6caf9da..9c46ee0 100644
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,7 @@ Upstash Redis and QStash.
+ - `lib/core/` — database, Redis, encryption, limits, tenant context
+ - `lib/auth/` — sign-up, login, sessions, workspaces (Better Auth)
+ - `lib/email/` — the product's own emails (Resend)
++- `lib/integrations/` — HubSpot (and later Quo, Gmail): OAuth, tokens, API calls
+ - `components/` — shared React components
+ 
+ ## Setup
+diff --git a/app/api/connections/hubspot/callback/route.ts b/app/api/connections/hubspot/callback/route.ts
+new file mode 100644
+index 0000000..ca3df44
+--- /dev/null
++++ b/app/api/connections/hubspot/callback/route.ts
+@@ -0,0 +1,46 @@
++// GET /api/connections/hubspot/callback — HubSpot sends the customer back here after install.
++import { NextResponse, type NextRequest } from 'next/server';
++import { requireWorkspace } from '@/lib/auth/session';
++import { appUrl, STATE_COOKIE, STATE_COOKIE_PATH } from '@/lib/integrations/hubspot/config';
++import { readState } from '@/lib/integrations/hubspot/oauth';
++import { connectHubSpot, HubSpotConnectError } from '@/lib/integrations/hubspot/connection';
++import { applyPortalTimezone, syncOwners } from '@/lib/integrations/hubspot/sync';
++import { audit } from '@/lib/core/audit';
++
++export const dynamic = 'force-dynamic';
++
++export async function GET(req: NextRequest) {
++  const { user, role, ctx } = await requireWorkspace();
++  const done = (q: string) => {
++    const res = NextResponse.redirect(`${appUrl()}/app?${q}`);
++    res.cookies.delete({ name: STATE_COOKIE, path: STATE_COOKIE_PATH });
++    return res;
++  };
++
++  const p = req.nextUrl.searchParams;
++  if (p.get('error')) return done('hubspot_error=denied');
++
++  const state = readState(p.get('state'));
++  const cookieNonce = req.cookies.get(STATE_COOKIE)?.value;
++  // Same browser, same workspace, same user that started the install, within 10 minutes.
++  if (!state || !cookieNonce || state.n !== cookieNonce || state.t !== ctx.tenantId || state.u !== user.id) {
++    return done('hubspot_error=expired');
++  }
++  if (role === 'member') return done('hubspot_error=forbidden');
++  const code = p.get('code');
++  if (!code) return done('hubspot_error=failed');
++
++  try {
++    const { hubId, hubDomain } = await connectHubSpot({ tenantId: ctx.tenantId, userId: user.id, code });
++    await audit(ctx.tenantId, user.id, 'hubspot.connected', hubId, { hubDomain });
++  } catch (err) {
++    if (err instanceof HubSpotConnectError) return done(`hubspot_error=${err.code}`);
++    console.error('[hubspot] connect failed', err);
++    return done('hubspot_error=failed');
++  }
++
++  // Setup that can be retried later; a failure here shouldn't undo the connection.
++  try { await syncOwners(ctx.tenantId); } catch (err) { console.error('[hubspot] owner sync failed', err); }
++  try { await applyPortalTimezone(ctx.tenantId); } catch (err) { console.error('[hubspot] timezone sync failed', err); }
++  return done('hubspot=connected');
++}
+diff --git a/app/api/connections/hubspot/disconnect/route.ts b/app/api/connections/hubspot/disconnect/route.ts
+new file mode 100644
+index 0000000..2c0d9a4
+--- /dev/null
++++ b/app/api/connections/hubspot/disconnect/route.ts
+@@ -0,0 +1,13 @@
++// POST /api/connections/hubspot/disconnect — owners and admins only.
++import { withWorkspace } from '@/lib/auth/session';
++import { sameOrigin } from '@/lib/core/http';
++import { disconnectHubSpot } from '@/lib/integrations/hubspot/connection';
++import { audit } from '@/lib/core/audit';
++
++export const POST = withWorkspace(async ({ user, role, ctx }, req) => {
++  if (!sameOrigin(req)) return Response.json({ error: 'bad_origin' }, { status: 403 });
++  if (role === 'member') return Response.json({ error: 'forbidden' }, { status: 403 });
++  await disconnectHubSpot(ctx.tenantId);
++  await audit(ctx.tenantId, user.id, 'hubspot.disconnected');
++  return Response.json({ ok: true });
++});
+diff --git a/app/api/connections/hubspot/start/route.ts b/app/api/connections/hubspot/start/route.ts
+new file mode 100644
+index 0000000..d9253d9
+--- /dev/null
++++ b/app/api/connections/hubspot/start/route.ts
+@@ -0,0 +1,21 @@
++// GET /api/connections/hubspot/start — sends an owner or admin to HubSpot to install the app.
++import { NextResponse } from 'next/server';
++import { requireWorkspace } from '@/lib/auth/session';
++import { appUrl, hubspotConfigured, STATE_COOKIE, STATE_COOKIE_PATH } from '@/lib/integrations/hubspot/config';
++import { createState, installUrl } from '@/lib/integrations/hubspot/oauth';
++
++export const dynamic = 'force-dynamic';
++
++export async function GET() {
++  const { user, role, ctx } = await requireWorkspace();
++  const back = (q: string) => NextResponse.redirect(`${appUrl()}/app?${q}`);
++  if (role === 'member') return back('hubspot_error=forbidden');
++  if (!hubspotConfigured()) return back('hubspot_error=not_configured');
++
++  const { state, nonce } = createState(ctx.tenantId, user.id);
++  const res = NextResponse.redirect(installUrl(state));
++  res.cookies.set(STATE_COOKIE, nonce, {
++    httpOnly: true, secure: appUrl().startsWith('https://'), sameSite: 'lax', path: STATE_COOKIE_PATH, maxAge: 600,
++  });
++  return res;
++}
+diff --git a/app/api/health/route.ts b/app/api/health/route.ts
+index 92d4446..f0a9747 100644
+--- a/app/api/health/route.ts
++++ b/app/api/health/route.ts
+@@ -36,6 +36,7 @@ export async function GET() {
+   const beforeLaunch = {
+     email: process.env.RESEND_API_KEY ? 'ok' : 'missing',
+     googleSignIn: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'ok' : 'missing',
++    hubspot: process.env.HUBSPOT_CLIENT_ID && process.env.HUBSPOT_CLIENT_SECRET ? 'ok' : 'missing',
+   } satisfies Record<string, Status>;
+ 
+   const ok = Object.values(checks).every(s => s === 'ok');
+diff --git a/app/app/page.tsx b/app/app/page.tsx
+index 8054d5f..627c1e0 100644
+--- a/app/app/page.tsx
++++ b/app/app/page.tsx
+@@ -1,21 +1,57 @@
++import { count, and, eq } from 'drizzle-orm';
+ import { requireWorkspace } from '@/lib/auth/session';
++import { db, schema } from '@/lib/core/db';
++import { getHubSpotConnection } from '@/lib/integrations/hubspot/connection';
++import { hubspotConfigured } from '@/lib/integrations/hubspot/config';
++import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
+ 
+ export const metadata = { title: 'Home' };
+ 
+-export default async function AppHome() {
+-  const { user } = await requireWorkspace();
++const HUBSPOT_ERRORS: Record<string, string> = {
++  denied: 'HubSpot connection was cancelled.',
++  expired: 'That connection attempt expired. Click Connect HubSpot to try again.',
++  forbidden: 'Only workspace owners and admins can connect HubSpot.',
++  not_configured: 'HubSpot isn’t set up on this server yet.',
++  portal_taken: 'That HubSpot account is already connected to another Firstword workspace.',
++  other_portal: 'This workspace is connected to a different HubSpot account. Disconnect it first.',
++  missing_scopes: 'HubSpot didn’t grant every permission Firstword needs. Connect again and approve all of them.',
++  failed: 'HubSpot couldn’t be connected. Try again.',
++};
++
++export default async function AppHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
++  const { user, role, ctx } = await requireWorkspace();
++  const sp = await searchParams;
+   const first = user.name?.split(' ')[0];
++  const canManage = role !== 'member';
++
++  const hubspot = await getHubSpotConnection(ctx.tenantId);
++  const senderCount = hubspot
++    ? (await db().select({ n: count() }).from(schema.senders)
++        .where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0
++    : 0;
++  const hubDomain = (hubspot?.meta as { hubDomain?: string } | undefined)?.hubDomain;
++
++  const notice = sp.hubspot === 'connected'
++    ? { kind: 'info', text: `HubSpot connected. ${senderCount} ${senderCount === 1 ? 'user' : 'users'} imported as senders.` }
++    : sp.hubspot_error ? { kind: 'error', text: HUBSPOT_ERRORS[sp.hubspot_error] ?? HUBSPOT_ERRORS.failed! } : null;
++
+   return (
+     <main className="page">
+       <header>
+         <h1>{first ? `Welcome, ${first}` : 'Welcome'}</h1>
+         <p>Connect your tools to start your first sequence. HubSpot comes first: it&apos;s where your leads and deals live.</p>
+       </header>
++      {notice && <p className={`notice notice-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
+       <ol className="setup">
+-        <li>
+-          <h3>Connect HubSpot</h3>
+-          <p>Lets Firstword read contacts and deals, and log every message on the contact&apos;s timeline.</p>
+-          <button className="btn btn-secondary" disabled>Coming soon</button>
++        <li data-done={hubspot?.status === 'active' ? '' : undefined}>
++          <h3>{hubspot ? 'HubSpot' : 'Connect HubSpot'}</h3>
++          {hubspot?.status === 'active' && <p>Connected to {hubDomain ?? `portal ${hubspot.externalAccountId}`}. {senderCount} {senderCount === 1 ? 'sender' : 'senders'}.</p>}
++          {hubspot?.status === 'needs_reauth' && <p className="text-error">HubSpot stopped accepting Firstword’s access. Reconnect to resume sending.</p>}
++          {!hubspot && <p>Lets Firstword read contacts and deals, and log every message on the contact&apos;s timeline.</p>}
++          {canManage && hubspotConfigured() && (hubspot?.status === 'active'
++            ? <DisconnectHubSpotButton />
++            : <a className="btn btn-primary" href="/api/connections/hubspot/start">{hubspot ? 'Reconnect' : 'Connect HubSpot'}</a>)}
++          {!canManage && !hubspot && <p>Ask a workspace owner or admin to connect HubSpot.</p>}
+         </li>
+         <li>
+           <h3>Connect Quo</h3>
+diff --git a/app/globals.css b/app/globals.css
+index 7074e2a..caa5365 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -128,3 +128,5 @@ a:hover { color: var(--go-hover); }
+ .choice .btn { width: auto; }
+ 
+ @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
++.text-error { color: var(--error); }
++.setup li[data-done]::before { content: '\2713'; background: var(--go); color: #fff; }
+diff --git a/components/hubspot-connection.tsx b/components/hubspot-connection.tsx
+new file mode 100644
+index 0000000..e3aa641
+--- /dev/null
++++ b/components/hubspot-connection.tsx
+@@ -0,0 +1,20 @@
++'use client';
++import { useState } from 'react';
++import { useRouter } from 'next/navigation';
++
++export function DisconnectHubSpotButton() {
++  const router = useRouter();
++  const [busy, setBusy] = useState(false);
++  return (
++    <button type="button" className="btn btn-secondary" disabled={busy}
++      onClick={async () => {
++        if (!confirm('Disconnect HubSpot? Sequences stop sending until you connect it again.')) return;
++        setBusy(true);
++        await fetch('/api/connections/hubspot/disconnect', { method: 'POST' });
++        router.refresh();
++        setBusy(false);
++      }}>
++      {busy ? 'Disconnecting…' : 'Disconnect'}
++    </button>
++  );
++}
+diff --git a/hubspot/src/app/app-hsmeta.json b/hubspot/src/app/app-hsmeta.json
+index c6f53f1..92463f8 100644
+--- a/hubspot/src/app/app-hsmeta.json
++++ b/hubspot/src/app/app-hsmeta.json
+@@ -2,8 +2,8 @@
+   "uid": "Firstword_app",
+   "type": "app",
+   "config": {
+-    "description": "An example to demonstrate how to build a marketplace app with developer projects.",
+-    "name": "Firstword-App",
++    "description": "Follow up with every lead by email and text from HubSpot and Quo, and stop when they reply.",
++    "name": "Firstword",
+     "distribution": "marketplace",
+     "auth": {
+       "type": "oauth",
+@@ -38,4 +38,4 @@
+       "supportPhone": "+18005555555"
+     }
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/lib/core/audit.ts b/lib/core/audit.ts
+new file mode 100644
+index 0000000..d6d86f8
+--- /dev/null
++++ b/lib/core/audit.ts
+@@ -0,0 +1,10 @@
++// lib/core/audit.ts — a record of who changed what in a workspace.
++import { db, schema } from './db';
++
++export async function audit(tenantId: string, actor: string, action: string, target?: string, meta: Record<string, unknown> = {}) {
++  try {
++    await db().insert(schema.auditLog).values({ tenantId, actor, action, target, meta });
++  } catch (err) {
++    console.error('[audit] failed to record', action, err);   // never block the action itself
++  }
++}
+diff --git a/lib/core/http.ts b/lib/core/http.ts
+new file mode 100644
+index 0000000..d04d679
+--- /dev/null
++++ b/lib/core/http.ts
+@@ -0,0 +1,10 @@
++// lib/core/http.ts — small request helpers for API routes.
++
++/** True when a state-changing request comes from our own pages (blocks cross-site form posts). */
++export function sameOrigin(req: Request): boolean {
++  const origin = req.headers.get('origin');
++  if (!origin) return false;
++  const allowed = [process.env.APP_URL, ...(process.env.TRUSTED_ORIGINS || '').split(',')]
++    .map(s => s?.trim()).filter(Boolean).map(s => new URL(s!).origin);
++  return allowed.includes(origin);
++}
+diff --git a/lib/integrations/hubspot/api.ts b/lib/integrations/hubspot/api.ts
+new file mode 100644
+index 0000000..25611a9
+--- /dev/null
++++ b/lib/integrations/hubspot/api.ts
+@@ -0,0 +1,48 @@
++// lib/integrations/hubspot/api.ts — calls to HubSpot's API on behalf of a workspace.
++import { apiBase } from './config';
++import { hubspotAccessToken } from './connection';
++
++export class HubSpotApiError extends Error {
++  constructor(public status: number, public body: string) { super(`HubSpot API ${status}: ${body.slice(0, 200)}`); }
++}
++
++/** fetch() with the workspace's token. Retries once on an expired token and once on rate limiting. */
++export async function hubspotFetch(tenantId: string, path: string, init: RequestInit = {}): Promise<Response> {
++  const call = async (token: string) => fetch(`${apiBase()}${path}`, {
++    ...init,
++    headers: { ...init.headers, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
++  });
++
++  let res = await call(await hubspotAccessToken(tenantId));
++  if (res.status === 401) res = await call(await hubspotAccessToken(tenantId, { force: true }));
++  if (res.status === 429) {
++    const wait = Math.min(Number(res.headers.get('Retry-After')) || 1, 10);
++    await new Promise(r => setTimeout(r, wait * 1000));
++    res = await call(await hubspotAccessToken(tenantId));
++  }
++  return res;
++}
++
++export async function hubspotJson<T>(tenantId: string, path: string, init?: RequestInit): Promise<T> {
++  const res = await hubspotFetch(tenantId, path, init);
++  if (!res.ok) throw new HubSpotApiError(res.status, await res.text());
++  return res.json() as Promise<T>;
++}
++
++export type HubSpotOwner = { id: string; email: string | null; firstName?: string; lastName?: string; archived?: boolean };
++
++export async function listOwners(tenantId: string): Promise<HubSpotOwner[]> {
++  const owners: HubSpotOwner[] = [];
++  let after: string | undefined;
++  do {
++    const q = new URLSearchParams({ limit: '100', archived: 'false', ...(after ? { after } : {}) });
++    const page = await hubspotJson<{ results: HubSpotOwner[]; paging?: { next?: { after: string } } }>(tenantId, `/crm/v3/owners?${q}`);
++    owners.push(...page.results);
++    after = page.paging?.next?.after;
++  } while (after);
++  return owners;
++}
++
++export type AccountDetails = { portalId: number; timeZone?: string; uiDomain?: string; companyCurrency?: string };
++
++export const accountDetails = (tenantId: string) => hubspotJson<AccountDetails>(tenantId, '/account-info/v3/details');
+diff --git a/lib/integrations/hubspot/config.ts b/lib/integrations/hubspot/config.ts
+new file mode 100644
+index 0000000..170480c
+--- /dev/null
++++ b/lib/integrations/hubspot/config.ts
+@@ -0,0 +1,43 @@
++// lib/integrations/hubspot/config.ts — app settings for the HubSpot OAuth app.
++
++/**
++ * Must match `requiredScopes` in hubspot/src/app/app-hsmeta.json exactly: HubSpot rejects
++ * an install link whose scopes differ. tests/hubspot.test.ts checks the two stay in sync.
++ */
++export const HUBSPOT_SCOPES = [
++  'oauth',
++  'crm.objects.contacts.read',
++  'crm.objects.contacts.write',
++  'crm.objects.deals.read',
++  'crm.objects.owners.read',
++  'crm.schemas.contacts.read',
++  'crm.schemas.deals.read',
++  'sales-email-read',
++] as const;
++
++// Overridable only so tests can point at a fake HubSpot.
++export const authBase = () => process.env.HUBSPOT_AUTH_BASE || 'https://app.hubspot.com';
++export const apiBase = () => process.env.HUBSPOT_API_BASE || 'https://api.hubapi.com';
++
++export function appUrl(): string {
++  const url = process.env.APP_URL;
++  if (!url) throw new Error('APP_URL is not set');
++  return url.replace(/\/+$/, '');
++}
++
++export const redirectUri = () => `${appUrl()}/api/connections/hubspot/callback`;
++
++export function hubspotConfigured(): boolean {
++  return Boolean(process.env.HUBSPOT_CLIENT_ID && process.env.HUBSPOT_CLIENT_SECRET);
++}
++
++export function credentials(): { clientId: string; clientSecret: string } {
++  const clientId = process.env.HUBSPOT_CLIENT_ID;
++  const clientSecret = process.env.HUBSPOT_CLIENT_SECRET;
++  if (!clientId || !clientSecret) throw new Error('HUBSPOT_CLIENT_ID / HUBSPOT_CLIENT_SECRET are not set');
++  return { clientId, clientSecret };
++}
++
++/** Cookie holding the install nonce between /start and /callback. */
++export const STATE_COOKIE = 'fw_hubspot_state';
++export const STATE_COOKIE_PATH = '/api/connections/hubspot';
+diff --git a/lib/integrations/hubspot/connection.ts b/lib/integrations/hubspot/connection.ts
+new file mode 100644
+index 0000000..24c5c00
+--- /dev/null
++++ b/lib/integrations/hubspot/connection.ts
+@@ -0,0 +1,138 @@
++// lib/integrations/hubspot/connection.ts — a workspace's HubSpot connection: connect,
++// hand out a valid access token (refreshing when needed), disconnect.
++//
++// One HubSpot portal per workspace, and one workspace per portal. The database enforces
++// the second (tenants.hubspot_portal_id is unique); connectHubSpot enforces the first.
++import { and, eq, ne } from 'drizzle-orm';
++import { db, schema } from '../../core/db';
++import { decrypt, encrypt } from '../../core/crypto';
++import { acquireLock } from '../../core/redis';
++import { tenantKey } from '../../core/keys';
++import { exchangeCode, refreshTokens, revokeRefreshToken, tokenInfo, HubSpotAuthError } from './oauth';
++import { HUBSPOT_SCOPES } from './config';
++
++export type HubSpotConnection = typeof schema.connections.$inferSelect;
++
++export class HubSpotConnectError extends Error {
++  constructor(public code: 'portal_taken' | 'other_portal' | 'missing_scopes') { super(code); }
++}
++export class HubSpotNotConnectedError extends Error {
++  constructor(public reason: 'not_connected' | 'needs_reauth') { super(`HubSpot ${reason}`); }
++}
++
++const where = (tenantId: string) => and(eq(schema.connections.tenantId, tenantId), eq(schema.connections.provider, 'hubspot'));
++const tokenContext = (tenantId: string, connectionId: string) => `${tenantId}:${connectionId}`;
++const REFRESH_EARLY_MS = 2 * 60 * 1000;
++
++export async function getHubSpotConnection(tenantId: string): Promise<HubSpotConnection | null> {
++  return (await db().select().from(schema.connections).where(where(tenantId)).limit(1))[0] ?? null;
++}
++
++/** Completes the install: swaps the code for tokens and links the portal to the workspace. */
++export async function connectHubSpot(input: { tenantId: string; userId: string; code: string }) {
++  const { tenantId, userId, code } = input;
++  const tokens = await exchangeCode(code);
++  const info = await tokenInfo(tokens.accessToken);
++
++  const missing = HUBSPOT_SCOPES.filter(s => !info.scopes.includes(s));
++  if (missing.length) throw new HubSpotConnectError('missing_scopes');
++
++  const tenant = (await db().select().from(schema.tenants).where(eq(schema.tenants.id, tenantId)).limit(1))[0];
++  if (!tenant) throw new Error(`Tenant ${tenantId} not found`);
++  if (tenant.hubspotPortalId && tenant.hubspotPortalId !== info.hubId) throw new HubSpotConnectError('other_portal');
++
++  const taken = await db().select({ id: schema.tenants.id }).from(schema.tenants)
++    .where(and(eq(schema.tenants.hubspotPortalId, info.hubId), ne(schema.tenants.id, tenantId))).limit(1);
++  if (taken.length) throw new HubSpotConnectError('portal_taken');
++
++  // Reuse the row id on reconnect: the tokens are encrypted against it.
++  const existing = await getHubSpotConnection(tenantId);
++  const id = existing?.id ?? crypto.randomUUID();
++  const ctx = tokenContext(tenantId, id);
++  const meta = { hubDomain: info.hubDomain, installedBy: info.user, connectedByUserId: userId };
++  const values = {
++    scopes: info.scopes,
++    accessTokenEnc: encrypt(tokens.accessToken, ctx),
++    refreshTokenEnc: encrypt(tokens.refreshToken, ctx),
++    expiresAt: tokens.expiresAt,
++    status: 'active' as const,
++    lastError: null,
++    lastErrorAt: null,
++    meta,
++  };
++
++  try {
++    await db().batch([
++      db().update(schema.tenants).set({ hubspotPortalId: info.hubId }).where(eq(schema.tenants.id, tenantId)),
++      db().insert(schema.connections)
++        .values({ id, tenantId, provider: 'hubspot', externalAccountId: info.hubId, ...values })
++        .onConflictDoUpdate({ target: [schema.connections.tenantId, schema.connections.provider, schema.connections.externalAccountId], set: values }),
++    ]);
++  } catch (err) {
++    // Another workspace claimed the same portal between our check and this write.
++    if (String((err as { message?: string }).message ?? err).includes('tenants_hubspot_portal_uq')) throw new HubSpotConnectError('portal_taken');
++    throw err;
++  }
++  return { hubId: info.hubId, hubDomain: info.hubDomain };
++}
++
++/**
++ * A valid access token for the workspace's portal. Refreshes it when it's about to expire,
++ * holding a lock so parallel runs for the same workspace don't all refresh at once.
++ */
++export async function hubspotAccessToken(tenantId: string, opts: { force?: boolean } = {}): Promise<string> {
++  let conn = await getHubSpotConnection(tenantId);
++  if (!conn) throw new HubSpotNotConnectedError('not_connected');
++  if (conn.status !== 'active') throw new HubSpotNotConnectedError('needs_reauth');
++
++  const fresh = (c: HubSpotConnection) => c.accessTokenEnc && c.expiresAt && c.expiresAt.getTime() - Date.now() > REFRESH_EARLY_MS;
++  if (!opts.force && fresh(conn)) return decrypt(conn.accessTokenEnc!, tokenContext(tenantId, conn.id));
++
++  const release = await acquireLock(tenantKey(tenantId, 'hubspot', 'refresh'), 30);
++  if (!release) {
++    // Another run is refreshing right now. Wait for it to finish, then use its token.
++    for (let i = 0; i < 10; i++) {
++      await new Promise(r => setTimeout(r, 500));
++      conn = await getHubSpotConnection(tenantId);
++      if (conn && conn.status === 'active' && fresh(conn)) return decrypt(conn.accessTokenEnc!, tokenContext(tenantId, conn.id));
++    }
++    throw new Error('Timed out waiting for the HubSpot token refresh');
++  }
++
++  try {
++    conn = await getHubSpotConnection(tenantId);
++    if (!conn) throw new HubSpotNotConnectedError('not_connected');
++    if (!opts.force && fresh(conn)) return decrypt(conn.accessTokenEnc!, tokenContext(tenantId, conn.id));
++    const ctx = tokenContext(tenantId, conn.id);
++    const tokens = await refreshTokens(decrypt(conn.refreshTokenEnc!, ctx));
++    await db().update(schema.connections).set({
++      accessTokenEnc: encrypt(tokens.accessToken, ctx),
++      refreshTokenEnc: encrypt(tokens.refreshToken, ctx),
++      expiresAt: tokens.expiresAt,
++      lastError: null,
++      lastErrorAt: null,
++    }).where(eq(schema.connections.id, conn.id));
++    return tokens.accessToken;
++  } catch (err) {
++    if (err instanceof HubSpotAuthError && err.revoked && conn) {
++      await db().update(schema.connections).set({ status: 'needs_reauth', lastError: err.message, lastErrorAt: new Date() })
++        .where(eq(schema.connections.id, conn.id));
++      throw new HubSpotNotConnectedError('needs_reauth');
++    }
++    throw err;
++  } finally {
++    await release();
++  }
++}
++
++/** Removes the connection and unlinks the portal. Senders stay, so reconnecting the same portal keeps them. */
++export async function disconnectHubSpot(tenantId: string): Promise<void> {
++  const conn = await getHubSpotConnection(tenantId);
++  await db().batch([
++    db().delete(schema.connections).where(where(tenantId)),
++    db().update(schema.tenants).set({ hubspotPortalId: null }).where(eq(schema.tenants.id, tenantId)),
++  ]);
++  if (conn?.refreshTokenEnc) {
++    try { await revokeRefreshToken(decrypt(conn.refreshTokenEnc, tokenContext(tenantId, conn.id))); } catch { /* best effort */ }
++  }
++}
+diff --git a/lib/integrations/hubspot/oauth.ts b/lib/integrations/hubspot/oauth.ts
+new file mode 100644
+index 0000000..b5b66c3
+--- /dev/null
++++ b/lib/integrations/hubspot/oauth.ts
+@@ -0,0 +1,84 @@
++// lib/integrations/hubspot/oauth.ts — HubSpot's OAuth endpoints, and nothing else.
++import { sign, verify } from '../../core/crypto';
++import { apiBase, authBase, credentials, redirectUri, HUBSPOT_SCOPES } from './config';
++
++export type Tokens = { accessToken: string; refreshToken: string; expiresAt: Date };
++export type TokenInfo = { hubId: string; hubDomain: string | null; user: string | null; scopes: string[] };
++
++/** HubSpot refused the token request. `revoked` means the customer must connect again. */
++export class HubSpotAuthError extends Error {
++  constructor(public status: number, public revoked: boolean, message: string) { super(message); }
++}
++
++// ── Install link and state ──────────────────────────────────────────────────
++const STATE_TTL_MS = 10 * 60 * 1000;
++export type InstallState = { t: string; u: string; n: string; e: number };
++
++/**
++ * The state parameter is signed and names the workspace and user who started the
++ * connection, plus a nonce that must match a cookie in the same browser. So a callback
++ * can't be replayed, forged, or completed in someone else's session.
++ */
++export function createState(tenantId: string, userId: string): { state: string; nonce: string } {
++  const nonce = crypto.randomUUID();
++  const payload: InstallState = { t: tenantId, u: userId, n: nonce, e: Date.now() + STATE_TTL_MS };
++  return { state: sign(JSON.stringify(payload)), nonce };
++}
++
++export function readState(state: string | null | undefined): InstallState | null {
++  if (!state) return null;
++  const raw = verify(state);
++  if (!raw) return null;
++  try {
++    const p = JSON.parse(raw) as InstallState;
++    if (typeof p.t !== 'string' || typeof p.u !== 'string' || typeof p.n !== 'string') return null;
++    return p.e > Date.now() ? p : null;
++  } catch { return null; }
++}
++
++export function installUrl(state: string): string {
++  const { clientId } = credentials();
++  const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri(), scope: HUBSPOT_SCOPES.join(' '), state });
++  return `${authBase()}/oauth/authorize?${q}`;
++}
++
++// ── Tokens ──────────────────────────────────────────────────────────────────
++async function tokenRequest(params: Record<string, string>, previousRefresh?: string): Promise<Tokens> {
++  const { clientId, clientSecret } = credentials();
++  const res = await fetch(`${apiBase()}/oauth/v1/token`, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
++    body: new URLSearchParams({ ...params, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri() }),
++  });
++  const body = await res.json().catch(() => ({})) as Record<string, unknown>;
++  if (!res.ok) {
++    const code = String(body.status ?? body.error ?? '');
++    // BAD_REFRESH_TOKEN / invalid_grant: uninstalled, or the token was revoked.
++    const revoked = res.status === 400 && /BAD_REFRESH_TOKEN|invalid_grant|BAD_AUTH_CODE/i.test(code);
++    throw new HubSpotAuthError(res.status, revoked, `HubSpot token request failed (${res.status} ${code})`);
++  }
++  const refreshToken = (body.refresh_token as string | undefined) ?? previousRefresh;
++  if (typeof body.access_token !== 'string' || !refreshToken) throw new HubSpotAuthError(res.status, false, 'HubSpot returned no token');
++  const expiresIn = Number(body.expires_in) || 1800;
++  return { accessToken: body.access_token, refreshToken, expiresAt: new Date(Date.now() + expiresIn * 1000) };
++}
++
++export const exchangeCode = (code: string) => tokenRequest({ grant_type: 'authorization_code', code });
++
++export const refreshTokens = (refreshToken: string) =>
++  tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }, refreshToken);
++
++/** Which portal and user a fresh access token belongs to, and the scopes granted. */
++export async function tokenInfo(accessToken: string): Promise<TokenInfo> {
++  const res = await fetch(`${apiBase()}/oauth/v1/access-tokens/${encodeURIComponent(accessToken)}`);
++  if (!res.ok) throw new HubSpotAuthError(res.status, false, `HubSpot token lookup failed (${res.status})`);
++  const b = await res.json() as { hub_id?: number | string; hub_domain?: string; user?: string; scopes?: string[] };
++  if (b.hub_id == null) throw new HubSpotAuthError(res.status, false, 'HubSpot token lookup returned no portal');
++  return { hubId: String(b.hub_id), hubDomain: b.hub_domain ?? null, user: b.user ?? null, scopes: b.scopes ?? [] };
++}
++
++/** Best effort: tells HubSpot to forget the refresh token on disconnect. */
++export async function revokeRefreshToken(refreshToken: string): Promise<void> {
++  try { await fetch(`${apiBase()}/oauth/v1/refresh-tokens/${encodeURIComponent(refreshToken)}`, { method: 'DELETE' }); }
++  catch { /* the connection is removed on our side regardless */ }
++}
+diff --git a/lib/integrations/hubspot/sync.ts b/lib/integrations/hubspot/sync.ts
+new file mode 100644
+index 0000000..08ca891
+--- /dev/null
++++ b/lib/integrations/hubspot/sync.ts
+@@ -0,0 +1,33 @@
++// lib/integrations/hubspot/sync.ts — pulls workspace setup from HubSpot after connecting.
++import { and, eq, notInArray, sql } from 'drizzle-orm';
++import { db, schema } from '../../core/db';
++import { accountDetails, listOwners } from './api';
++
++/** HubSpot users become senders. Owners no longer in HubSpot are switched off, not deleted. */
++export async function syncOwners(tenantId: string): Promise<number> {
++  const owners = (await listOwners(tenantId)).filter(o => o.email && !o.archived);
++  const s = schema.senders;
++  if (owners.length) {
++    await db().insert(s).values(owners.map(o => ({
++      tenantId,
++      hubspotOwnerId: String(o.id),
++      email: o.email!.toLowerCase(),
++      name: [o.firstName, o.lastName].filter(Boolean).join(' ') || null,
++    }))).onConflictDoUpdate({
++      target: [s.tenantId, s.hubspotOwnerId],
++      set: { email: sql`excluded.email`, name: sql`excluded.name`, active: true },
++    });
++  }
++  const ids = owners.map(o => String(o.id));
++  await db().update(s).set({ active: false })
++    .where(ids.length ? and(eq(s.tenantId, tenantId), notInArray(s.hubspotOwnerId, ids)) : eq(s.tenantId, tenantId));
++  return owners.length;
++}
++
++/** Uses the portal's timezone as the workspace default (changeable later in settings). */
++export async function applyPortalTimezone(tenantId: string): Promise<string | null> {
++  const { timeZone } = await accountDetails(tenantId);
++  if (!timeZone) return null;
++  await db().update(schema.tenantSettings).set({ defaultTimezone: timeZone }).where(eq(schema.tenantSettings.tenantId, tenantId));
++  return timeZone;
++}
+diff --git a/tests/hubspot.test.ts b/tests/hubspot.test.ts
+new file mode 100644
+index 0000000..0903396
+--- /dev/null
++++ b/tests/hubspot.test.ts
+@@ -0,0 +1,69 @@
++import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
++import { readFileSync } from 'node:fs';
++import { HUBSPOT_SCOPES } from '../lib/integrations/hubspot/config';
++import { createState, readState, installUrl, refreshTokens, HubSpotAuthError } from '../lib/integrations/hubspot/oauth';
++import { sign } from '../lib/core/crypto';
++
++beforeEach(() => {
++  process.env.TOKEN_SIGNING_SECRET = 'x'.repeat(40);
++  process.env.HUBSPOT_CLIENT_ID = 'client-123';
++  process.env.HUBSPOT_CLIENT_SECRET = 'secret-456';
++  process.env.APP_URL = 'https://firstword-psi.vercel.app/';
++});
++afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
++
++describe('HubSpot app config', () => {
++  it('requests exactly the scopes the HubSpot app declares', () => {
++    const meta = JSON.parse(readFileSync('hubspot/src/app/app-hsmeta.json', 'utf8'));
++    expect([...HUBSPOT_SCOPES].sort()).toEqual([...meta.config.auth.requiredScopes].sort());
++  });
++  it('uses a redirect URL the HubSpot app allows', () => {
++    const meta = JSON.parse(readFileSync('hubspot/src/app/app-hsmeta.json', 'utf8'));
++    const url = new URL(installUrl('s'));
++    expect(meta.config.auth.redirectUrls).toContain(url.searchParams.get('redirect_uri'));
++    expect(url.searchParams.get('scope')).toBe(HUBSPOT_SCOPES.join(' '));
++    expect(url.searchParams.get('client_id')).toBe('client-123');
++  });
++});
++
++describe('install state', () => {
++  it('round-trips the workspace, user and nonce', () => {
++    const { state, nonce } = createState('t1', 'u1');
++    expect(readState(state)).toMatchObject({ t: 't1', u: 'u1', n: nonce });
++  });
++  it('rejects forged, edited and missing state', () => {
++    expect(readState(null)).toBeNull();
++    expect(readState('garbage')).toBeNull();
++    const { state } = createState('t1', 'u1');
++    const edited = Buffer.from(JSON.stringify({ t: 't2', u: 'u1', n: 'x', e: Date.now() + 60_000 })).toString('base64url') + state.slice(state.lastIndexOf('.'));
++    expect(readState(edited)).toBeNull();
++  });
++  it('expires after 10 minutes', () => {
++    vi.useFakeTimers();
++    const { state } = createState('t1', 'u1');
++    vi.advanceTimersByTime(11 * 60 * 1000);
++    expect(readState(state)).toBeNull();
++  });
++  it('rejects a validly signed payload of the wrong shape', () => {
++    expect(readState(sign(JSON.stringify({ e: Date.now() + 60_000 })))).toBeNull();
++  });
++});
++
++describe('token refresh', () => {
++  it('keeps the old refresh token when HubSpot omits a new one', async () => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ access_token: 'a2', expires_in: 1800 }), { status: 200 }));
++    const t = await refreshTokens('r1');
++    expect(t).toMatchObject({ accessToken: 'a2', refreshToken: 'r1' });
++    expect(t.expiresAt.getTime()).toBeGreaterThan(Date.now() + 1700_000);
++  });
++  it('flags an uninstalled app as revoked', async () => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ status: 'BAD_REFRESH_TOKEN' }), { status: 400 }));
++    await expect(refreshTokens('r1')).rejects.toMatchObject({ revoked: true });
++  });
++  it('treats HubSpot outages as temporary', async () => {
++    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('down', { status: 502 }));
++    const err = await refreshTokens('r1').catch(e => e);
++    expect(err).toBeInstanceOf(HubSpotAuthError);
++    expect(err.revoked).toBe(false);
++  });
++});
+-- 
+2.43.0
+
