@@ -2,8 +2,8 @@
   "uid": "Firstword_app",
   "type": "app",
   "config": {
-    "description": "An example to demonstrate how to build a marketplace app with developer projects.",
-    "name": "Firstword-App",
+    "description": "Follow up with every lead by email and text from HubSpot and Quo, and stop when they reply.",
+    "name": "Firstword",
     "distribution": "marketplace",
     "auth": {
       "type": "oauth",
@@ -32,10 +32,10 @@
       "img": []
     },
     "support": {
-      "supportEmail": "support@example.com",
-      "documentationUrl": "https://example.com/docs",
-      "supportUrl": "https://example.com/support",
-      "supportPhone": "+18005555555"
+      "supportEmail": "alma@firstword.io",
+      "documentationUrl": "https://firstword.io/docs",
+      "supportUrl": "https://firstword.io/support",
+      "supportPhone": "+16465767764"
     }
   }
 }
