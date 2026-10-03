@@ -11,7 +11,8 @@ Upstash Redis and QStash.
 - `lib/auth/` — sign-up, login, sessions, workspaces (Better Auth)
 - `lib/email/` — the product's own emails (Resend)
 - `lib/integrations/` — HubSpot (and later Quo, Gmail): OAuth, tokens, API calls
-- `components/` — shared React components
+- `lib/sequences/` — sequence rules (validation, readiness) and storage
+- `components/` — shared React components; `components/editor/` is the sequence editor
 
 ## Setup
 

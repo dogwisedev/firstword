@@ -32,7 +32,7 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
   const hubDomain = (hubspot?.meta as { hubDomain?: string } | undefined)?.hubDomain;
 
   const notice = sp.hubspot === 'connected'
-    ? { kind: 'info', text: `HubSpot connected. ${senderCount} ${senderCount === 1 ? 'user' : 'users'} imported as senders.` }
+    ? { kind: 'info', text: senderCount === 1 ? 'HubSpot connected. 1 user imported as a sender.' : `HubSpot connected. ${senderCount} users imported as senders.` }
     : sp.hubspot_error ? { kind: 'error', text: HUBSPOT_ERRORS[sp.hubspot_error] ?? HUBSPOT_ERRORS.failed! } : null;
 
   return (
