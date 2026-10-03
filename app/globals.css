@@ -128,3 +128,5 @@ a:hover { color: var(--go-hover); }
 .choice .btn { width: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.text-error { color: var(--error); }
+.setup li[data-done]::before { content: '\2713'; background: var(--go); color: #fff; }

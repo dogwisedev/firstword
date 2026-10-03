@@ -10,6 +10,7 @@ Upstash Redis and QStash.
 - `lib/core/` — database, Redis, encryption, limits, tenant context
 - `lib/auth/` — sign-up, login, sessions, workspaces (Better Auth)
 - `lib/email/` — the product's own emails (Resend)
+- `lib/integrations/` — HubSpot (and later Quo, Gmail): OAuth, tokens, API calls
 - `components/` — shared React components
 
 ## Setup

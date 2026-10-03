@@ -36,6 +36,7 @@ export async function GET() {
   const beforeLaunch = {
     email: process.env.RESEND_API_KEY ? 'ok' : 'missing',
     googleSignIn: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'ok' : 'missing',
+    hubspot: process.env.HUBSPOT_CLIENT_ID && process.env.HUBSPOT_CLIENT_SECRET ? 'ok' : 'missing',
   } satisfies Record<string, Status>;
 
   const ok = Object.values(checks).every(s => s === 'ok');
