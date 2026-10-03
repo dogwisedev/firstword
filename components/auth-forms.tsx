@@ -53,6 +53,7 @@ export function SignupForm({ google }: { google: boolean }) {
           <span className="hint">At least {MIN_PASSWORD} characters.</span></div>
         <ErrorNotice error={error} />
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+        <p className="hint">By creating an account you agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.</p>
       </form>
     </div>
   );

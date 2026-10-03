@@ -12,6 +12,7 @@ export default function Home() {
         <Link className="btn btn-primary" href="/signup" style={{ width: 'auto' }}>Create an account</Link>
         <Link className="btn btn-secondary" href="/login" style={{ width: 'auto' }}>Log in</Link>
       </p>
+      <p className="hint"><Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms of service</Link></p>
     </main>
   );
 }
