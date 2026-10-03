@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DAYS, readinessProblems } from '@/lib/sequences/rules';
+import { DAYS, LIMITS, readinessProblems } from '@/lib/sequences/rules';
 import { StepsEditor } from './steps';
 import { TriggersEditor } from './triggers';
 import { newKey, strip, type EState, type Props, type Sender } from './types';
@@ -24,6 +24,9 @@ const fromServer = (s: ServerSeq): EState => ({
   triggers: s.triggers.map(t => ({ k: t.id, id: t.id, kind: t.kind, object: t.object, conditions: t.conditions, mode: t.mode, allowReenroll: t.allowReenroll, dealContacts: t.dealContacts, active: t.active })),
 });
 
+/** Empty means no limit; otherwise a whole number between 1 and 100,000. */
+const limit = (v: string) => (v === '' ? null : Math.min(LIMITS.perDay, Math.max(1, Math.round(Number(v) || 1))));
+
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
@@ -45,7 +48,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
   const [props, setProps] = useState<Props>({ contact: [], deal: [], loaded: !hubspotConnected, error: null });
 
   const dirty = JSON.stringify(strip(state)) !== saved;
-  const set = (patch: Partial<EState>) => { setState(s => ({ ...s, ...patch })); setMessage(null); };
+  const set = (patch: Partial<EState>) => { setState(s => ({ ...s, ...patch })); setMessage(null); setServerProblems(null); };
 
   useEffect(() => {
     if (!hubspotConnected) return;
@@ -63,7 +66,8 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
   }, [dirty]);
 
   // Once someone has tried to turn it on, keep the list of problems up to date as they fix them.
-  const liveProblems = useMemo(() => (problems ? readinessProblems(strip(state)) : null), [problems, state]);
+  const [serverProblems, setServerProblems] = useState<string[] | null>(null);
+  const liveProblems = useMemo(() => (serverProblems ?? (problems ? readinessProblems(strip(state)) : null)), [serverProblems, problems, state]);
 
   async function save(status: EState['status'] = state.status) {
     const next = { ...state, status };
@@ -77,9 +81,9 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
     setBusy(false);
     if (res.status === 409) { setConflict(true); return; }
     if (res.status === 422) { setProblems(data.problems); return; }
-    if (!res.ok) { setMessage({ kind: 'error', text: data.problems?.[0] ?? 'Couldn’t save. Try again.' }); return; }
+    if (!res.ok) { if (data.problems?.length) setServerProblems(data.problems); else setMessage({ kind: 'error', text: 'Couldn’t save. Try again.' }); return; }
     const fresh = fromServer(data.sequence);
-    setState(fresh); setSaved(JSON.stringify(strip(fresh))); setProblems(null);
+    setState(fresh); setSaved(JSON.stringify(strip(fresh))); setProblems(null); setServerProblems(null);
     setMessage({ kind: 'info', text: status !== state.status ? (status === 'active' ? 'Sequence is on.' : status === 'paused' ? 'Sequence paused. Contacts stay where they are.' : 'Saved.') : 'Saved.' });
     router.refresh();
   }
@@ -116,7 +120,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
       {message && <p className={`notice notice-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>}
       {liveProblems && liveProblems.length > 0 && (
         <div className="notice notice-error" role="alert">
-          <strong>Fix these before turning it on:</strong>
+          <strong>{serverProblems ? 'Fix these to save:' : 'Fix these before turning it on:'}</strong>
           <ul>{liveProblems.map(p => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
@@ -176,12 +180,12 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
           <section className="card">
             <h2>Limits</h2>
             <div className="row-inline">
-              <label>Enroll at most <input className="input input-sm input-num" type="number" min={1} placeholder="No limit" value={state.maxEnrollPerDay ?? ''}
-                onChange={e => set({ maxEnrollPerDay: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : null })} /> new contacts a day</label>
+              <label>Enroll at most <input className="input input-sm input-num" type="number" min={1} max={LIMITS.perDay} placeholder="No limit" value={state.maxEnrollPerDay ?? ''}
+                onChange={e => set({ maxEnrollPerDay: limit(e.target.value) })} /> new contacts a day</label>
             </div>
             <div className="row-inline">
-              <label>Send at most <input className="input input-sm input-num" type="number" min={1} placeholder="No limit" value={state.maxSendsPerDay ?? ''}
-                onChange={e => set({ maxSendsPerDay: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : null })} /> messages a day</label>
+              <label>Send at most <input className="input input-sm input-num" type="number" min={1} max={LIMITS.perDay} placeholder="No limit" value={state.maxSendsPerDay ?? ''}
+                onChange={e => set({ maxSendsPerDay: limit(e.target.value) })} /> messages a day</label>
             </div>
             <p className="hint">Workspace limits per sender still apply. Contacts over the limit wait for the next day.</p>
             <label className="check"><input type="checkbox" checked={state.stopOnReply} onChange={e => set({ stopOnReply: e.target.checked })} /> Stop for a contact as soon as they reply</label>

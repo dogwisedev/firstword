@@ -1,6 +1,6 @@
 'use client';
 import { useRef } from 'react';
-import { smsSegments, SENDER_FIELDS } from '@/lib/sequences/rules';
+import { LIMITS, smsSegments, SENDER_FIELDS } from '@/lib/sequences/rules';
 import { newKey, type EStep, type Props } from './types';
 
 const UNITS = [{ label: 'days', m: 1440 }, { label: 'hours', m: 60 }, { label: 'minutes', m: 1 }] as const;
@@ -8,6 +8,7 @@ function splitDelay(mins: number) {
   const u = UNITS.find(u => mins % u.m === 0 && mins >= u.m) ?? UNITS[2];
   return { n: mins / u.m, unit: u.m };
 }
+const MAX_WAIT = LIMITS.waitDays * 1440;
 const SENDER_LABELS: Record<string, string> = { first_name: 'First name', name: 'Full name', email: 'Email', booking_link: 'Booking link' };
 
 export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChange: (s: EStep[]) => void; props: Props }) {
@@ -69,9 +70,9 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
 
       <div className="step-wait">
         <label htmlFor={`${id}-wait`}>{index === 0 ? 'Send' : 'Wait'}</label>
-        <input id={`${id}-wait`} className="input input-sm input-num" type="number" min={0} value={n}
-          onChange={e => onChange({ delayMinutes: Math.max(0, Math.round(Number(e.target.value) || 0)) * unit })} />
-        <select className="input input-sm" value={unit} aria-label="Unit" onChange={e => onChange({ delayMinutes: n * Number(e.target.value) })}>
+        <input id={`${id}-wait`} className="input input-sm input-num" type="number" min={0} max={MAX_WAIT / unit} value={n}
+          onChange={e => onChange({ delayMinutes: Math.min(MAX_WAIT, Math.max(0, Math.round(Number(e.target.value) || 0)) * unit) })} />
+        <select className="input input-sm" value={unit} aria-label="Unit" onChange={e => onChange({ delayMinutes: Math.min(MAX_WAIT, n * Number(e.target.value)) })}>
           {UNITS.map(u => <option key={u.m} value={u.m}>{u.label}</option>)}
         </select>
         <span className="hint">{index === 0 ? 'after the contact enters the sequence' : 'after the previous step'}</span>

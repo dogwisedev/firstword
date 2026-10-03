@@ -9,7 +9,7 @@ export const NO_VALUE: ReadonlySet<string> = new Set(['known', 'unknown']);
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 /** HubSpot search allows 5 OR-groups, 6 conditions per group, 18 conditions in total. */
-export const LIMITS = { groups: 5, perGroup: 6, total: 18, steps: 20, triggers: 10, smsChars: 1600 } as const;
+export const LIMITS = { groups: 5, perGroup: 6, total: 18, steps: 20, triggers: 10, smsChars: 1600, perDay: 100000, waitDays: 365 } as const;
 
 const condition = z.object({
   property: z.string().trim().max(100),
@@ -23,7 +23,7 @@ const conditionGroups = z.array(z.array(condition).min(1).max(LIMITS.perGroup)).
 const step = z.object({
   id: z.string().optional(),
   channel: z.enum(['email', 'sms']),
-  delayMinutes: z.number().int().min(0).max(365 * 24 * 60),
+  delayMinutes: z.number().int().min(0).max(365 * 24 * 60, 'A wait can be at most 365 days.'),
   subject: z.string().max(200).nullable().default(null),
   body: z.string().max(20000).default(''),
 });
@@ -51,8 +51,8 @@ export const sequenceInput = z.object({
   sendStartMins: minutes,
   sendEndMins: minutes,
   sendDays: z.array(z.enum(DAYS)).nullable(),
-  maxEnrollPerDay: z.number().int().min(1).max(100000).nullable(),
-  maxSendsPerDay: z.number().int().min(1).max(100000).nullable(),
+  maxEnrollPerDay: z.number().int().min(1, 'The daily enrollment limit must be at least 1.').max(100000, 'The daily enrollment limit can be at most 100,000.').nullable(),
+  maxSendsPerDay: z.number().int().min(1, 'The daily sending limit must be at least 1.').max(100000, 'The daily sending limit can be at most 100,000.').nullable(),
   stopOnReply: z.boolean(),
   steps: z.array(step).max(LIMITS.steps),
   triggers: z.array(trigger).max(LIMITS.triggers),

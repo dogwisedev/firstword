@@ -62,3 +62,13 @@ describe('fields and SMS length', () => {
     expect(smsSegments('é'.repeat(70))).toMatchObject({ segments: 1, unicode: false });
   });
 });
+
+describe('limit messages', () => {
+  it('says which limit is too high', () => {
+    const r = sequenceInput.safeParse({ ...base(), maxEnrollPerDay: 500000 });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0]!.message).toBe('The daily enrollment limit can be at most 100,000.');
+    const w = sequenceInput.safeParse({ ...base(), steps: [{ channel: 'sms', delayMinutes: 400 * 1440, subject: null, body: 'x' }] });
+    expect(w.error!.issues[0]!.message).toBe('A wait can be at most 365 days.');
+  });
+});
