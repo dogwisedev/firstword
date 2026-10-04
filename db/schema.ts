@@ -40,6 +40,7 @@ export const messageStatus = pgEnum('message_status', ['sent', 'failed', 'bounce
 /** plain: a written email or text. design: a marketing email built in the designer. */
 export const stepFormat = pgEnum('step_format', ['plain', 'design']);
 export const designSource = pgEnum('design_source', ['builder', 'html']);
+export const fieldScope = pgEnum('field_scope', ['sender', 'workspace']);
 export const eventType = pgEnum('event_type', ['enrolled', 'skipped', 'sent', 'failed', 'opened', 'clicked', 'replied', 'unsubscribed', 'stopped', 'completed']);
 
 // ── Tenants ─────────────────────────────────────────────────────────────────
@@ -78,6 +79,8 @@ export const tenantSettings = pgTable('tenant_settings', {
   // Notifications and fallbacks
   notificationEmail: text('notification_email'),
   bookingLinkFallback: text('booking_link_fallback'),
+  /** Values for the workspace's custom workspace fields, by key. */
+  fields: jsonb('fields').$type<Record<string, string>>().notNull().default({}),
   updatedAt: updatedAt(),
 });
 
@@ -115,6 +118,8 @@ export const senders = pgTable('senders', {
   mailboxConnectionId: text('mailbox_connection_id').references(() => connections.id, { onDelete: 'set null' }),
   quoNumberId: text('quo_number_id'),
   bookingLink: text('booking_link'),
+  /** Values for the workspace's custom sender fields, by key. */
+  fields: jsonb('fields').$type<Record<string, string>>().notNull().default({}),
   active: boolean('active').notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -122,6 +127,20 @@ export const senders = pgTable('senders', {
   uniqueIndex('senders_owner_uq').on(t.tenantId, t.hubspotOwnerId),
   index('senders_email_idx').on(t.tenantId, t.email),
 ]);
+
+/**
+ * Custom fields people can put in messages: {{sender.<key>}} (each sender fills in their
+ * own value) and {{workspace.<key>}} (one value for the workspace).
+ */
+export const fieldDefinitions = pgTable('field_definitions', {
+  id: id(),
+  tenantId: tenantId(),
+  scope: fieldScope('scope').notNull(),
+  key: text('key').notNull(),
+  label: text('label').notNull(),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+}, t => [uniqueIndex('field_definitions_key_uq').on(t.tenantId, t.scope, t.key)]);
 
 // ── Sequences ───────────────────────────────────────────────────────────────
 export const folders = pgTable('folders', {

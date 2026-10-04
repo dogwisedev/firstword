@@ -103,7 +103,7 @@ export function smsSegments(text: string): { chars: number; segments: number; un
 }
 
 // ── Readiness ───────────────────────────────────────────────────────────────
-export function readinessProblems(s: SequenceInput): string[] {
+export function readinessProblems(s: SequenceInput, known?: { sender: string[]; workspace: string[] }): string[] {
   const p: string[] = [];
   if (s.steps.length === 0) p.push('Add at least one step.');
 
@@ -118,8 +118,9 @@ export function readinessProblems(s: SequenceInput): string[] {
       if (st.channel === 'sms' && [...v.body].length > LIMITS.smsChars) p.push(`${n} is longer than ${LIMITS.smsChars} characters.`);
       for (const t of [...brokenTokens(v.subject ?? ''), ...brokenTokens(v.body)]) p.push(`${n}: ${t} isn't a field. Use the Insert field menu.`);
       for (const t of [...tokensIn(v.subject ?? ''), ...tokensIn(v.body)]) {
-        if (!['contact', 'deal', 'sender'].includes(t.ns)) p.push(`${n}: ${t.raw} isn't a field. Fields start with contact., deal. or sender.`);
-        else if (t.ns === 'sender' && !(SENDER_FIELDS as readonly string[]).includes(t.field)) p.push(`${n}: ${t.raw} isn't a sender field.`);
+        if (!['contact', 'deal', 'sender', 'workspace'].includes(t.ns)) p.push(`${n}: ${t.raw} isn't a field. Fields start with contact., deal., sender. or workspace.`);
+        else if (t.ns === 'sender' && !(known?.sender ?? (SENDER_FIELDS as readonly string[])).includes(t.field)) p.push(`${n}: ${t.raw} isn't a sender field. Add it in Settings → Fields.`);
+        else if (t.ns === 'workspace' && known && !known.workspace.includes(t.field)) p.push(`${n}: ${t.raw} isn't a workspace field. Add it in Settings → Fields.`);
       }
     }
   });

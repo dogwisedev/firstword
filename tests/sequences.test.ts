@@ -25,7 +25,7 @@ describe('readiness', () => {
     expect(p).toEqual(expect.arrayContaining([
       'Step 1: {{first name}} isn\'t a field. Use the Insert field menu.',
       expect.stringContaining('{{owner.name}} isn\'t a field'),
-      'Step 1: {{sender.phone}} isn\'t a sender field.',
+      'Step 1: {{sender.phone}} isn\'t a sender field. Add it in Settings → Fields.',
     ]));
   });
   it('checks sender, window, days and trigger values', () => {

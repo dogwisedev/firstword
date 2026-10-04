@@ -55,7 +55,7 @@ export function checkEmail(input: { subject?: string | null; html: string }): Sp
     if (subject.length > 8 && subject === subject.toUpperCase() && /[A-Z]/.test(subject)) f.push({ level: 'medium', message: 'An all-capitals subject line looks like spam.' });
     if ((subject.match(/!/g) ?? []).length > 1) f.push({ level: 'low', message: 'Use at most one exclamation mark in the subject.' });
   }
-  const broken = html.match(/\{\{[^}]*\}\}/g)?.filter(t => !/^\{\{\s*(contact|deal|sender)\.[a-z0-9_]+\s*(\|[^}]*)?\}\}$/i.test(t)) ?? [];
+  const broken = html.match(/\{\{[^}]*\}\}/g)?.filter(t => !/^\{\{\s*(contact|deal|sender|workspace)\.[a-z0-9_]+\s*(\|[^}]*)?\}\}$/i.test(t)) ?? [];
   if (broken.length) f.push({ level: 'high', message: `${[...new Set(broken)].join(', ')} ${broken.length === 1 ? 'isn’t a field' : 'aren’t fields'}, so ${broken.length === 1 ? 'it' : 'they'} would be sent as-is. Use fields like {{contact.firstname}}.` });
 
   const score = Math.max(0, 100 - f.reduce((n, x) => n + COST[x.level], 0));

@@ -4,6 +4,7 @@ import { readinessProblems, sequenceInput } from '@/lib/sequences/rules';
 import { deleteSequence, folderBelongs, getSequence, saveSequence, senderBelongs, VersionConflictError } from '@/lib/sequences/store';
 import { audit } from '@/lib/core/audit';
 import { designsBelong } from '@/lib/designs/store';
+import { knownFieldsFor } from '@/lib/fields/store';
 
 type P = { params: Promise<{ id: string }> };
 
@@ -30,7 +31,7 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
   if (!(await designsBelong(ctx.tenantId, designIds))) return fail(400, 'invalid', { problems: ['A chosen design no longer exists. Choose another.'] });
 
   if (body.status === 'active') {
-    const problems = readinessProblems(body);
+    const problems = readinessProblems(body, await knownFieldsFor(ctx.tenantId));
     if (body.steps.some(s => s.channel === 'email' && s.format === 'design') && !ctx.settings.postalAddress?.trim())
       problems.push('Add your business postal address in Settings. Marketing emails must include it.');
     if (problems.length) return fail(422, 'not_ready', { problems });

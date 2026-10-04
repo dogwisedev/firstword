@@ -133,7 +133,8 @@ async function sendStep(ctx: TenantContext, a: {
   const app = appUrl();
   const values: Values = {
     contact, deal: deal ?? {},
-    sender: { first_name: sender.name?.split(' ')[0] ?? '', name: sender.name ?? '', email: box.externalAccountId, booking_link: sender.bookingLink ?? ctx.settings.bookingLinkFallback ?? '' },
+    sender: { ...sender.fields, first_name: sender.name?.split(' ')[0] ?? '', name: sender.name ?? '', email: box.externalAccountId, booking_link: sender.bookingLink || ctx.settings.bookingLinkFallback || '' },
+    workspace: ctx.settings.fields ?? {},
   };
   const messageId = crypto.randomUUID();
   const unsub = unsubscribeToken(ctx.tenantId, e.id, email);

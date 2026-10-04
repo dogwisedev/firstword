@@ -143,6 +143,6 @@ export async function senderBelongs(tenantId: string, senderId: string | null): 
   return (await db().select({ id: schema.senders.id }).from(schema.senders).where(and(eq(schema.senders.tenantId, tenantId), eq(schema.senders.id, senderId))).limit(1)).length > 0;
 }
 export async function listSenders(tenantId: string) {
-  return db().select({ id: schema.senders.id, name: schema.senders.name, email: schema.senders.email, active: schema.senders.active })
+  return db().select({ id: schema.senders.id, name: schema.senders.name, email: schema.senders.email, active: schema.senders.active, bookingLink: schema.senders.bookingLink, fields: schema.senders.fields })
     .from(schema.senders).where(eq(schema.senders.tenantId, tenantId)).orderBy(asc(schema.senders.name));
 }

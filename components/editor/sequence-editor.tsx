@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DAYS, LIMITS, readinessProblems } from '@/lib/sequences/rules';
+import { knownFields } from '@/lib/fields/rules';
 import { StepsEditor } from './steps';
 import { TriggersEditor } from './triggers';
 import { ContactsTab } from './contacts';
@@ -34,10 +35,13 @@ const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); retur
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
 type Tab = 'steps' | 'triggers' | 'contacts' | 'settings';
 
-export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace }: {
+export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace, fieldDefs }: {
   initial: ServerSeq; senders: Sender[]; folders: { id: string; name: string }[]; hubspotConnected: boolean;
   workspace: { sendStartMins: number; sendEndMins: number; sendDays: string[]; timezone: string };
+  fieldDefs: { scope: 'sender' | 'workspace'; key: string; label: string }[];
 }) {
+  const known = useMemo(() => knownFields(fieldDefs), [fieldDefs]);
+  const custom = useMemo(() => ({ senderFields: fieldDefs.filter(d => d.scope === 'sender'), workspaceFields: fieldDefs.filter(d => d.scope === 'workspace') }), [fieldDefs]);
   const router = useRouter();
   const [id] = useState(initial.id);
   const [state, setState] = useState<EState>(() => fromServer(initial));
@@ -71,12 +75,12 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
 
   // Once someone has tried to turn it on, keep the list of problems up to date as they fix them.
   const [serverProblems, setServerProblems] = useState<string[] | null>(null);
-  const liveProblems = useMemo(() => (serverProblems ?? (problems ? readinessProblems(strip(state)) : null)), [serverProblems, problems, state]);
+  const liveProblems = useMemo(() => (serverProblems ?? (problems ? readinessProblems(strip(state), known) : null)), [serverProblems, problems, state, known]);
 
   async function save(status: EState['status'] = state.status) {
     const next = { ...state, status };
     if (status === 'active') {
-      const p = readinessProblems(strip(next));
+      const p = readinessProblems(strip(next), known);
       if (p.length) { setProblems(p); setMessage(null); return; }
     }
     setBusy(true); setMessage(null);
@@ -154,7 +158,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
         ))}
       </div>
 
-      {tab === 'steps' && <StepsEditor steps={state.steps} props={props} results={results} onChange={steps => set({ steps })} />}
+      {tab === 'steps' && <StepsEditor steps={state.steps} props={{ ...props, ...custom }} results={results} onChange={steps => set({ steps })} />}
       {tab === 'triggers' && <TriggersEditor triggers={state.triggers} props={props} hubspotConnected={hubspotConnected} onChange={triggers => set({ triggers })} />}
       {tab === 'contacts' && <ContactsTab sequenceId={id} stepCount={state.steps.length} />}
       {tab === 'settings' && (

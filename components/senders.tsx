@@ -1,14 +1,17 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Fragment } from 'react';
+import { SenderProfile } from './sender-profile';
 
-type Sender = { id: string; name: string | null; email: string; active: boolean };
+type Sender = { id: string; name: string | null; email: string; active: boolean; bookingLink: string | null; fields: Record<string, string> };
 type Mailbox = { id: string; email: string; status: 'active' | 'needs_reauth' | 'revoked'; userId: string | null; lastError: string | null };
 
-export function SendersView({ me, canManage, googleReady, notice, senders, mailboxes }: {
+export function SendersView({ me, canManage, googleReady, notice, senders, mailboxes, senderFields }: {
   me: { id: string; email: string }; canManage: boolean; googleReady: boolean;
-  notice: { kind: 'info' | 'error'; text: string } | null; senders: Sender[]; mailboxes: Mailbox[];
+  notice: { kind: 'info' | 'error'; text: string } | null; senders: Sender[]; mailboxes: Mailbox[]; senderFields: { key: string; label: string }[];
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
   const router = useRouter();
   const [msg, setMsg] = useState(notice);
   const [busy, setBusy] = useState<string | null>(null);
@@ -72,15 +75,26 @@ export function SendersView({ me, canManage, googleReady, notice, senders, mailb
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Gmail</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Gmail</th><th>Profile</th></tr></thead>
             <tbody>
-              {senders.filter(s => s.active).map(s => (
-                <tr key={s.id}>
-                  <td>{s.name ?? '—'}{s.email === me.email && <span className="hint"> (you)</span>}</td>
-                  <td>{s.email}</td>
-                  <td>{mailboxCell(byEmail.get(s.email), s.email === me.email)}</td>
-                </tr>
-              ))}
+              {senders.filter(s => s.active).map(s => {
+                const canEdit = canManage || s.email === me.email;
+                const filled = [s.bookingLink, ...senderFields.map(f => s.fields[f.key])].filter(Boolean).length;
+                return (
+                  <Fragment key={s.id}>
+                    <tr>
+                      <td>{s.name ?? '—'}{s.email === me.email && <span className="hint"> (you)</span>}</td>
+                      <td>{s.email}</td>
+                      <td>{mailboxCell(byEmail.get(s.email), s.email === me.email)}</td>
+                      <td>{canEdit ? <button type="button" className="btn btn-quiet" onClick={() => setEditing(editing === s.id ? null : s.id)}>
+                        {s.bookingLink ? 'Edit profile' : 'Add booking link'}</button> : <span className="hint">{filled ? `${filled} filled in` : 'Not filled in'}</span>}</td>
+                    </tr>
+                    {editing === s.id && <tr className="row-sub"><td colSpan={4}>
+                      <SenderProfile id={s.id} bookingLink={s.bookingLink} fields={s.fields} defs={senderFields} onDone={() => setEditing(null)} />
+                    </td></tr>}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

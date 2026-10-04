@@ -2,7 +2,8 @@
 // in, links tracked, an open pixel, and (for marketing emails) the required footer.
 import { TOKEN } from '../sequences/rules';
 
-export type Values = { contact: Record<string, string | null | undefined>; deal: Record<string, string | null | undefined>; sender: Record<string, string | null | undefined> };
+type Bag = Record<string, string | null | undefined>;
+export type Values = { contact: Bag; deal: Bag; sender: Bag; workspace?: Bag };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 

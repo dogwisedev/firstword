@@ -2,7 +2,7 @@
 import type { SequenceInput, StepInput, TriggerInput } from '@/lib/sequences/rules';
 
 export type Property = { name: string; label: string; type: string; fieldType: string; group: string; options?: { label: string; value: string }[] };
-export type Props = { contact: Property[]; deal: Property[]; loaded: boolean; error: string | null };
+export type Props = { contact: Property[]; deal: Property[]; loaded: boolean; error: string | null; senderFields?: { key: string; label: string }[]; workspaceFields?: { key: string; label: string }[] };
 export type EStep = StepInput & { k: string };
 export type ETrigger = TriggerInput & { k: string };
 export type EState = Omit<SequenceInput, 'steps' | 'triggers'> & { steps: EStep[]; triggers: ETrigger[] };

@@ -22,7 +22,7 @@ export function exportHtml(editor: Editor): string {
   return `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>\n<body style="margin:0;padding:0">${body}</body></html>`;
 }
 
-export function Builder({ initial, hubspotConnected }: { initial: Design; hubspotConnected: boolean }) {
+export function Builder({ initial, hubspotConnected, fieldDefs = [] }: { initial: Design; hubspotConnected: boolean; fieldDefs?: { scope: string; key: string; label: string }[] }) {
   const holder = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const [name, setName] = useState(initial.name);
@@ -114,7 +114,9 @@ export function Builder({ initial, hubspotConnected }: { initial: Design; hubspo
         <span className="spacer" />
         <select className="input input-sm picker" value="" aria-label="Insert field" disabled={!ready} onChange={e => { if (e.target.value) insertField(`{{${e.target.value}}}`); }}>
           <option value="">Insert field…</option>
-          <optgroup label="Sender">{SENDER_FIELDS.map(f => <option key={f} value={`sender.${f}`}>{f.replace('_', ' ')}</option>)}</optgroup>
+          <optgroup label="Sender">{SENDER_FIELDS.map(f => <option key={f} value={`sender.${f}`}>{f.replace('_', ' ')}</option>)}
+            {fieldDefs.filter(d => d.scope === 'sender').map(d => <option key={d.key} value={`sender.${d.key}`}>{d.label}</option>)}</optgroup>
+          {fieldDefs.some(d => d.scope === 'workspace') && <optgroup label="Workspace">{fieldDefs.filter(d => d.scope === 'workspace').map(d => <option key={d.key} value={`workspace.${d.key}`}>{d.label}</option>)}</optgroup>}
           {props.contact.length > 0 && <optgroup label="Contact">{props.contact.map(p => <option key={p.name} value={`contact.${p.name}`}>{p.label}</option>)}</optgroup>}
           {props.deal.length > 0 && <optgroup label="Deal">{props.deal.map(p => <option key={p.name} value={`deal.${p.name}`}>{p.label}</option>)}</optgroup>}
         </select>

@@ -147,7 +147,11 @@ function FieldPicker({ props, onPick }: { props: Props; onPick: (token: string) 
       <option value="">Insert field…</option>
       <optgroup label="Sender">
         {SENDER_FIELDS.map(f => <option key={f} value={`sender.${f}`}>{SENDER_LABELS[f]}</option>)}
+        {props.senderFields?.map(f => <option key={f.key} value={`sender.${f.key}`}>{f.label}</option>)}
       </optgroup>
+      {!!props.workspaceFields?.length && <optgroup label="Workspace">
+        {props.workspaceFields.map(f => <option key={f.key} value={`workspace.${f.key}`}>{f.label}</option>)}
+      </optgroup>}
       {props.contact.length > 0 && <optgroup label="Contact">
         {props.contact.map(p => <option key={p.name} value={`contact.${p.name}`}>{p.label}</option>)}
       </optgroup>}
