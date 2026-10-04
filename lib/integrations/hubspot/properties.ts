@@ -2,7 +2,7 @@
 // (for the field picker and trigger builder), and counting how many records match a trigger.
 import { redis } from '../../core/redis';
 import { tenantKey } from '../../core/keys';
-import { hubspotJson } from './api';
+import { hubspotJson, listOwners } from './api';
 import type { ConditionGroups } from '../../../db/schema';
 
 export type CrmObject = 'contact' | 'deal';
@@ -23,14 +23,28 @@ export async function listProperties(tenantId: string, object: CrmObject): Promi
 
   const raw = await hubspotJson<{ results: {
     name: string; label: string; type: string; fieldType: string; groupName: string; hidden?: boolean;
+    referencedObjectType?: string | null;
     options?: { label: string; value: string; hidden?: boolean }[];
   }[] }>(tenantId, `/crm/v3/properties/${plural(object)}`);
+
+  // Owner properties (Deal owner, Contact owner…) store an owner ID, and HubSpot doesn't list
+  // the owners in the property, so fill the dropdown from the workspace's HubSpot users.
+  const isOwner = (p: { name: string; referencedObjectType?: string | null }) => p.referencedObjectType === 'OWNER' || p.name === 'hubspot_owner_id';
+  let owners: { label: string; value: string }[] = [];
+  if (raw.results.some(p => !p.hidden && isOwner(p))) {
+    try {
+      owners = (await listOwners(tenantId)).filter(o => !o.archived)
+        .map(o => ({ value: String(o.id), label: [o.firstName, o.lastName].filter(Boolean).join(' ') || o.email || `Owner ${o.id}` }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+    } catch { /* fall back to typing the ID */ }
+  }
 
   const props: Property[] = raw.results
     .filter(p => !p.hidden)
     .map(p => ({
       name: p.name, label: p.label || p.name, type: p.type, fieldType: p.fieldType, group: p.groupName,
-      ...(p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
+      ...(isOwner(p) && owners.length ? { options: owners }
+        : p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
