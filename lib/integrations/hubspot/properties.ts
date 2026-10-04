@@ -39,11 +39,26 @@ export async function listProperties(tenantId: string, object: CrmObject): Promi
     } catch { /* fall back to typing the ID */ }
   }
 
+  // Deal stage and Pipeline store IDs, and HubSpot keeps their names in its pipeline
+  // settings rather than in the property, so build those dropdowns from the pipelines.
+  let pipelines: { value: string; label: string }[] = [], stages: { value: string; label: string }[] = [];
+  if (object === 'deal') {
+    try {
+      const pl = (await hubspotJson<{ results: { id: string; label: string; archived?: boolean; stages: { id: string; label: string; archived?: boolean }[] }[] }>(
+        tenantId, '/crm/v3/pipelines/deals')).results.filter(x => !x.archived);
+      pipelines = pl.map(x => ({ value: String(x.id), label: x.label }));
+      stages = pl.flatMap(x => x.stages.filter(st => !st.archived)
+        .map(st => ({ value: String(st.id), label: pl.length > 1 ? `${st.label} (${x.label})` : st.label })));
+    } catch { /* keep whatever the property lists */ }
+  }
+  const optionsFor = (name: string) => (name === 'dealstage' && stages.length ? stages : name === 'pipeline' && pipelines.length ? pipelines : null);
+
   const props: Property[] = raw.results
     .filter(p => !p.hidden)
     .map(p => ({
       name: p.name, label: p.label || p.name, type: p.type, fieldType: p.fieldType, group: p.groupName,
-      ...(isOwner(p) && owners.length ? { options: owners }
+      ...(optionsFor(p.name) ? { options: optionsFor(p.name)! }
+        : isOwner(p) && owners.length ? { options: owners }
         : p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
