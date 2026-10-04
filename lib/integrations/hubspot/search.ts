@@ -43,3 +43,24 @@ export async function dealContacts(tenantId: string, dealIds: string[], which: '
   }
   return out;
 }
+
+/**
+ * When each record's given properties last changed, from HubSpot's property history.
+ * Returns id -> latest change time (ms) across those properties, or 0 if never set.
+ */
+export async function lastChanged(tenantId: string, object: CrmObject, ids: string[], properties: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const props = [...new Set(properties)].filter(Boolean);
+  if (!ids.length || !props.length) return out;
+  for (let i = 0; i < ids.length; i += 50) {
+    const r = await hubspotJson<{ results: { id: string; propertiesWithHistory?: Record<string, { timestamp: string }[]> }[] }>(
+      tenantId, `/crm/v3/objects/${plural(object)}/batch/read`, {
+        method: 'POST', body: JSON.stringify({ propertiesWithHistory: props, inputs: ids.slice(i, i + 50).map(id => ({ id })) }),
+      });
+    for (const x of r.results) {
+      const times = Object.values(x.propertiesWithHistory ?? {}).flat().map(h => Date.parse(h.timestamp) || 0);
+      out.set(String(x.id), times.length ? Math.max(...times) : 0);
+    }
+  }
+  return out;
+}

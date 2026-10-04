@@ -9,7 +9,7 @@ import { db, schema } from '../core/db';
 import type { TenantContext } from '../core/context';
 import { ceilings, clamp } from '../core/limits';
 import { zonedMidnight } from '../core/time';
-import { searchPage, dealContacts, type Hit } from '../integrations/hubspot/search';
+import { searchPage, dealContacts, lastChanged, type Hit } from '../integrations/hubspot/search';
 import { isUniqueViolation } from '../core/errors';
 import { recordEvent } from './events';
 
@@ -78,6 +78,14 @@ async function enroll(ctx: TenantContext, t: Trigger, c: Campaign, hits: Hit[], 
     .where(and(eq(E.tenantId, ctx.tenantId), eq(E.campaignId, c.id), inArray(E.contactId, [...new Set(people.map(p => p.contactId))]))))
     .map(e => [e.contactId, e]));
 
+  // "Go through again" means the contact newly matches: one of the trigger's own properties
+  // changed after they last entered. Anything else touching the record (including the
+  // emails Firstword logs on the timeline) doesn't count, so a finished contact can't loop.
+  const reentry = t.allowReenroll ? people.filter(p => { const prev = existing.get(p.contactId); return prev && prev.status !== 'active' && prev.status !== 'paused'; }) : [];
+  const changedAt = reentry.length
+    ? await lastChanged(ctx.tenantId, t.object, [...new Set(reentry.map(p => (t.object === 'deal' ? p.dealId! : p.contactId)))], t.conditions.flat().map(c => c.property))
+    : new Map<string, number>();
+
   for (const p of people) {
     if (today >= dayCap) {
       await log(ctx, t, c, p.contactId, p.dealId, 'skipped', 'Daily enrollment limit reached; will retry tomorrow');
@@ -85,6 +93,7 @@ async function enroll(ctx: TenantContext, t: Trigger, c: Campaign, hits: Hit[], 
     }
     const prev = existing.get(p.contactId);
     if (prev && (!t.allowReenroll || prev.status === 'active' || prev.status === 'paused')) { continue; }   // already in it, or not allowed again
+    if (prev && (changedAt.get(t.object === 'deal' ? p.dealId! : p.contactId) ?? 0) <= prev.enrolledAt.getTime()) { continue; }   // hasn't newly matched
     try {
       if (prev) {
         const r = await db().update(E).set({ status: 'active', currentStep: 1, nextSendAt, attempts: 0, lastError: null, endedAt: null, endReason: null,

@@ -150,6 +150,7 @@ function TriggerCard({ t, props, hubspotConnected, onChange, onRemove }: {
             </fieldset>
             <label className="check"><input type="checkbox" checked={t.allowReenroll} onChange={e => onChange({ allowReenroll: e.target.checked })} />
               {' '}Let a contact go through this sequence again if they match again later</label>
+            {t.allowReenroll && <p className="hint">They re-enter only when one of these conditions’ properties changes after they last entered, and never while they’re still in the sequence.</p>}
           </>
         )}
       </footer>
