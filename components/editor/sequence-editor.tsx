@@ -81,7 +81,9 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (res.status === 409) { setConflict(true); return; }
-    if (res.status === 422) { setProblems(data.problems); return; }
+    // The server also checks things the editor can't (e.g. the business address for
+    // marketing emails), so always show its list when it refuses.
+    if (res.status === 422) { setServerProblems(data.problems ?? ['This sequence can’t be turned on yet.']); return; }
     if (!res.ok) { if (data.problems?.length) setServerProblems(data.problems); else setMessage({ kind: 'error', text: 'Couldn’t save. Try again.' }); return; }
     const fresh = fromServer(data.sequence);
     setState(fresh); setSaved(JSON.stringify(strip(fresh))); setProblems(null); setServerProblems(null);
@@ -121,7 +123,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
       {message && <p className={`notice notice-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>}
       {liveProblems && liveProblems.length > 0 && (
         <div className="notice notice-error" role="alert">
-          <strong>{serverProblems ? 'Fix these to save:' : 'Fix these before turning it on:'}</strong>
+          <strong>Fix these first:</strong>
           <ul>{liveProblems.map(p => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
