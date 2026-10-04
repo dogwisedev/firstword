@@ -1,0 +1,178 @@
+From a532e3ccb448040060ec518b09865007e479e504 Mon Sep 17 00:00:00 2001
+From: Alma <alma@firstword.io>
+Date: Sun, 4 Oct 2026 15:36:08 +0000
+Subject: [PATCH 1/2] Owner properties in triggers show your HubSpot users
+
+Deal owner, Contact owner and other owner properties store an owner ID, and
+HubSpot doesn't list owners in the property itself, so the trigger builder showed
+a text box where a typed name could never match. They now show a dropdown of the
+workspace's HubSpot users (archived users hidden) and store the ID.
+---
+ lib/integrations/hubspot/properties.ts | 18 ++++++++++++++++--
+ tests/properties.test.ts               | 25 +++++++++++++++++++++++++
+ 2 files changed, 41 insertions(+), 2 deletions(-)
+ create mode 100644 tests/properties.test.ts
+
+diff --git a/lib/integrations/hubspot/properties.ts b/lib/integrations/hubspot/properties.ts
+index 55a6974..d5e044b 100644
+--- a/lib/integrations/hubspot/properties.ts
++++ b/lib/integrations/hubspot/properties.ts
+@@ -2,7 +2,7 @@
+ // (for the field picker and trigger builder), and counting how many records match a trigger.
+ import { redis } from '../../core/redis';
+ import { tenantKey } from '../../core/keys';
+-import { hubspotJson } from './api';
++import { hubspotJson, listOwners } from './api';
+ import type { ConditionGroups } from '../../../db/schema';
+ 
+ export type CrmObject = 'contact' | 'deal';
+@@ -23,14 +23,28 @@ export async function listProperties(tenantId: string, object: CrmObject): Promi
+ 
+   const raw = await hubspotJson<{ results: {
+     name: string; label: string; type: string; fieldType: string; groupName: string; hidden?: boolean;
++    referencedObjectType?: string | null;
+     options?: { label: string; value: string; hidden?: boolean }[];
+   }[] }>(tenantId, `/crm/v3/properties/${plural(object)}`);
+ 
++  // Owner properties (Deal owner, Contact owner…) store an owner ID, and HubSpot doesn't list
++  // the owners in the property, so fill the dropdown from the workspace's HubSpot users.
++  const isOwner = (p: { name: string; referencedObjectType?: string | null }) => p.referencedObjectType === 'OWNER' || p.name === 'hubspot_owner_id';
++  let owners: { label: string; value: string }[] = [];
++  if (raw.results.some(p => !p.hidden && isOwner(p))) {
++    try {
++      owners = (await listOwners(tenantId)).filter(o => !o.archived)
++        .map(o => ({ value: String(o.id), label: [o.firstName, o.lastName].filter(Boolean).join(' ') || o.email || `Owner ${o.id}` }))
++        .sort((a, b) => a.label.localeCompare(b.label));
++    } catch { /* fall back to typing the ID */ }
++  }
++
+   const props: Property[] = raw.results
+     .filter(p => !p.hidden)
+     .map(p => ({
+       name: p.name, label: p.label || p.name, type: p.type, fieldType: p.fieldType, group: p.groupName,
+-      ...(p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
++      ...(isOwner(p) && owners.length ? { options: owners }
++        : p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
+     }))
+     .sort((a, b) => a.label.localeCompare(b.label));
+ 
+diff --git a/tests/properties.test.ts b/tests/properties.test.ts
+new file mode 100644
+index 0000000..9c8e6c9
+--- /dev/null
++++ b/tests/properties.test.ts
+@@ -0,0 +1,25 @@
++import { describe, it, expect, vi, afterEach } from 'vitest';
++
++vi.mock('../lib/integrations/hubspot/api', () => ({
++  hubspotJson: vi.fn(async () => ({ results: [
++    { name: 'hubspot_owner_id', label: 'Deal owner', type: 'enumeration', fieldType: 'select', groupName: 'deal', referencedObjectType: 'OWNER', options: [] },
++    { name: 'dealstage', label: 'Deal Stage', type: 'enumeration', fieldType: 'radio', groupName: 'deal', options: [{ label: 'Closed won', value: 'closedwon' }] },
++  ] })),
++  listOwners: vi.fn(async () => [
++    { id: '502', email: 'sam@x.test', firstName: 'Sam', lastName: 'Reed' },
++    { id: '501', email: 'alma@firstword.io', firstName: 'Alma', lastName: 'S' },
++    { id: '503', email: 'old@x.test', archived: true },
++  ]),
++}));
++vi.mock('../lib/core/redis', () => ({ redis: () => { throw new Error('no redis in tests'); } }));
++
++afterEach(() => vi.clearAllMocks());
++
++describe('HubSpot properties', () => {
++  it('lists owners by name for owner properties, storing their ID', async () => {
++    const { listProperties } = await import('../lib/integrations/hubspot/properties');
++    const props = await listProperties('t1', 'deal');
++    expect(props.find(p => p.name === 'hubspot_owner_id')!.options).toEqual([{ value: '501', label: 'Alma S' }, { value: '502', label: 'Sam Reed' }]);
++    expect(props.find(p => p.name === 'dealstage')!.options).toEqual([{ label: 'Closed won', value: 'closedwon' }]);
++  });
++});
+-- 
+2.43.0
+
+
+From 8d230a5bfb020f935a63d309becda2ab134ffe67 Mon Sep 17 00:00:00 2001
+From: Alma <alma@firstword.io>
+Date: Sun, 4 Oct 2026 15:42:33 +0000
+Subject: [PATCH 2/2] Deal stage and Pipeline in triggers show real dropdowns
+
+HubSpot keeps stage and pipeline names in its pipeline settings, not in the
+property, so the trigger builder showed a text box; a typed stage name never
+matched the stage's ID. Both now list the workspace's pipelines and stages
+(archived ones hidden), with the pipeline name added when there's more than one.
+---
+ lib/integrations/hubspot/properties.ts | 17 ++++++++++++++++-
+ tests/properties.test.ts               | 15 +++++++++++----
+ 2 files changed, 27 insertions(+), 5 deletions(-)
+
+diff --git a/lib/integrations/hubspot/properties.ts b/lib/integrations/hubspot/properties.ts
+index d5e044b..ea707fc 100644
+--- a/lib/integrations/hubspot/properties.ts
++++ b/lib/integrations/hubspot/properties.ts
+@@ -39,11 +39,26 @@ export async function listProperties(tenantId: string, object: CrmObject): Promi
+     } catch { /* fall back to typing the ID */ }
+   }
+ 
++  // Deal stage and Pipeline store IDs, and HubSpot keeps their names in its pipeline
++  // settings rather than in the property, so build those dropdowns from the pipelines.
++  let pipelines: { value: string; label: string }[] = [], stages: { value: string; label: string }[] = [];
++  if (object === 'deal') {
++    try {
++      const pl = (await hubspotJson<{ results: { id: string; label: string; archived?: boolean; stages: { id: string; label: string; archived?: boolean }[] }[] }>(
++        tenantId, '/crm/v3/pipelines/deals')).results.filter(x => !x.archived);
++      pipelines = pl.map(x => ({ value: String(x.id), label: x.label }));
++      stages = pl.flatMap(x => x.stages.filter(st => !st.archived)
++        .map(st => ({ value: String(st.id), label: pl.length > 1 ? `${st.label} (${x.label})` : st.label })));
++    } catch { /* keep whatever the property lists */ }
++  }
++  const optionsFor = (name: string) => (name === 'dealstage' && stages.length ? stages : name === 'pipeline' && pipelines.length ? pipelines : null);
++
+   const props: Property[] = raw.results
+     .filter(p => !p.hidden)
+     .map(p => ({
+       name: p.name, label: p.label || p.name, type: p.type, fieldType: p.fieldType, group: p.groupName,
+-      ...(isOwner(p) && owners.length ? { options: owners }
++      ...(optionsFor(p.name) ? { options: optionsFor(p.name)! }
++        : isOwner(p) && owners.length ? { options: owners }
+         : p.options?.length ? { options: p.options.filter(o => !o.hidden).map(o => ({ label: o.label, value: o.value })) } : {}),
+     }))
+     .sort((a, b) => a.label.localeCompare(b.label));
+diff --git a/tests/properties.test.ts b/tests/properties.test.ts
+index 9c8e6c9..9e24316 100644
+--- a/tests/properties.test.ts
++++ b/tests/properties.test.ts
+@@ -1,9 +1,14 @@
+ import { describe, it, expect, vi, afterEach } from 'vitest';
+ 
+ vi.mock('../lib/integrations/hubspot/api', () => ({
+-  hubspotJson: vi.fn(async () => ({ results: [
++  hubspotJson: vi.fn(async (_t: string, path: string) => path === '/crm/v3/pipelines/deals' ? { results: [
++    { id: 'default', label: 'Sales Pipeline', stages: [{ id: '1001', label: 'Prospecting' }, { id: 'closedwon', label: 'Closed won' }, { id: 'x', label: 'Old', archived: true }] },
++    { id: '777', label: 'Renewals', stages: [{ id: '2001', label: 'Prospecting' }] },
++    { id: 'gone', label: 'Archived pipeline', archived: true, stages: [{ id: '9', label: 'Nope' }] },
++  ] } : ({ results: [
+     { name: 'hubspot_owner_id', label: 'Deal owner', type: 'enumeration', fieldType: 'select', groupName: 'deal', referencedObjectType: 'OWNER', options: [] },
+-    { name: 'dealstage', label: 'Deal Stage', type: 'enumeration', fieldType: 'radio', groupName: 'deal', options: [{ label: 'Closed won', value: 'closedwon' }] },
++    { name: 'dealstage', label: 'Deal Stage', type: 'enumeration', fieldType: 'radio', groupName: 'deal', options: [] },
++    { name: 'pipeline', label: 'Pipeline', type: 'enumeration', fieldType: 'select', groupName: 'deal', options: [] },
+   ] })),
+   listOwners: vi.fn(async () => [
+     { id: '502', email: 'sam@x.test', firstName: 'Sam', lastName: 'Reed' },
+@@ -16,10 +21,12 @@ vi.mock('../lib/core/redis', () => ({ redis: () => { throw new Error('no redis i
+ afterEach(() => vi.clearAllMocks());
+ 
+ describe('HubSpot properties', () => {
+-  it('lists owners by name for owner properties, storing their ID', async () => {
++  it('fills owner, deal stage and pipeline dropdowns, storing IDs', async () => {
+     const { listProperties } = await import('../lib/integrations/hubspot/properties');
+     const props = await listProperties('t1', 'deal');
+     expect(props.find(p => p.name === 'hubspot_owner_id')!.options).toEqual([{ value: '501', label: 'Alma S' }, { value: '502', label: 'Sam Reed' }]);
+-    expect(props.find(p => p.name === 'dealstage')!.options).toEqual([{ label: 'Closed won', value: 'closedwon' }]);
++    expect(props.find(p => p.name === 'dealstage')!.options).toEqual([
++      { value: '1001', label: 'Prospecting (Sales Pipeline)' }, { value: 'closedwon', label: 'Closed won (Sales Pipeline)' }, { value: '2001', label: 'Prospecting (Renewals)' }]);
++    expect(props.find(p => p.name === 'pipeline')!.options).toEqual([{ value: 'default', label: 'Sales Pipeline' }, { value: '777', label: 'Renewals' }]);
+   });
+ });
+-- 
+2.43.0
+
