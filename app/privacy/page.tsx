@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Wordmark } from '@/components/wordmark';
 
 export const metadata = { title: 'Privacy policy' };
 const UPDATED = 'October 3, 2026';
@@ -6,7 +7,7 @@ const UPDATED = 'October 3, 2026';
 export default function Privacy() {
   return (
     <main className="legal">
-      <Link href="/" className="wordmark">Firstword</Link>
+      <Wordmark />
       <h1>Privacy policy</h1>
       <p className="updated">Last updated {UPDATED}</p>
       <p>Firstword helps businesses follow up with their leads by email and text. This policy explains what data Firstword handles, why, and the choices you have. Questions: <a href="mailto:privacy@firstword.io">privacy@firstword.io</a>.</p>

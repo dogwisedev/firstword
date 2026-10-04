@@ -183,7 +183,7 @@ export const campaignSteps = pgTable('campaign_steps', {
   /** Set when format is 'design'. A design in use can't be deleted. */
   designId: text('design_id').references(() => designs.id, { onDelete: 'no action' }),
   /** A/B test: other versions of this step. The step's own content is version A. */
-  variants: jsonb('variants').$type<{ key: string; subject: string | null; body: string; designId: string | null }[]>().notNull().default([]),
+  variants: jsonb('variants').$type<{ key: 'B' | 'C' | 'D'; subject: string | null; body: string; designId: string | null }[]>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('campaign_steps_position_uq').on(t.campaignId, t.position)]);

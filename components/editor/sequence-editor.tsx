@@ -5,6 +5,7 @@ import { DAYS, LIMITS, readinessProblems } from '@/lib/sequences/rules';
 import { StepsEditor } from './steps';
 import { TriggersEditor } from './triggers';
 import { ContactsTab } from './contacts';
+import type { VersionStats } from './ab';
 import { newKey, strip, type EState, type Props, type Sender } from './types';
 
 type ServerSeq = {
@@ -12,7 +13,7 @@ type ServerSeq = {
   senderRule: EState['senderRule']; fixedSenderId: string | null;
   sendStartMins: number | null; sendEndMins: number | null; sendDays: string[] | null;
   maxEnrollPerDay: number | null; maxSendsPerDay: number | null; stopOnReply: boolean;
-  steps: { id: string; channel: 'email' | 'sms'; delayMinutes: number; subject: string | null; body: string; format: 'plain' | 'design'; designId: string | null }[];
+  steps: { id: string; channel: 'email' | 'sms'; delayMinutes: number; subject: string | null; body: string; format: 'plain' | 'design'; designId: string | null; variants: EState['steps'][number]['variants'] | null }[];
   triggers: { id: string; kind: 'start' | 'stop'; object: 'contact' | 'deal'; conditions: EState['triggers'][number]['conditions'];
     mode: 'new_only' | 'include_existing'; allowReenroll: boolean; dealContacts: 'primary' | 'all'; active: boolean }[];
 };
@@ -21,7 +22,7 @@ const fromServer = (s: ServerSeq): EState => ({
   version: s.version, name: s.name, status: s.status, folderId: s.folderId, senderRule: s.senderRule, fixedSenderId: s.fixedSenderId,
   sendStartMins: s.sendStartMins, sendEndMins: s.sendEndMins, sendDays: s.sendDays as EState['sendDays'],
   maxEnrollPerDay: s.maxEnrollPerDay, maxSendsPerDay: s.maxSendsPerDay, stopOnReply: s.stopOnReply,
-  steps: s.steps.map(st => ({ k: st.id, id: st.id, channel: st.channel, delayMinutes: st.delayMinutes, subject: st.subject, body: st.body, format: st.format, designId: st.designId })),
+  steps: s.steps.map(st => ({ k: st.id, id: st.id, channel: st.channel, delayMinutes: st.delayMinutes, subject: st.subject, body: st.body, format: st.format, designId: st.designId, variants: st.variants ?? [] })),
   triggers: s.triggers.map(t => ({ k: t.id, id: t.id, kind: t.kind, object: t.object, conditions: t.conditions, mode: t.mode, allowReenroll: t.allowReenroll, dealContacts: t.dealContacts, active: t.active })),
 });
 
@@ -47,6 +48,8 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
   const [problems, setProblems] = useState<string[] | null>(null);
   const [conflict, setConflict] = useState(false);
   const [props, setProps] = useState<Props>({ contact: [], deal: [], loaded: !hubspotConnected, error: null });
+  const [results, setResults] = useState<Record<string, VersionStats[]>>({});
+  useEffect(() => { fetch(`/api/sequences/${id}/results`).then(r => (r.ok ? r.json() : { steps: {} })).then(d => setResults(d.steps)).catch(() => {}); }, [id]);
 
   const dirty = JSON.stringify(strip(state)) !== saved;
   const set = (patch: Partial<EState>) => { setState(s => ({ ...s, ...patch })); setMessage(null); setServerProblems(null); };
@@ -151,7 +154,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
         ))}
       </div>
 
-      {tab === 'steps' && <StepsEditor steps={state.steps} props={props} onChange={steps => set({ steps })} />}
+      {tab === 'steps' && <StepsEditor steps={state.steps} props={props} results={results} onChange={steps => set({ steps })} />}
       {tab === 'triggers' && <TriggersEditor triggers={state.triggers} props={props} hubspotConnected={hubspotConnected} onChange={triggers => set({ triggers })} />}
       {tab === 'contacts' && <ContactsTab sequenceId={id} stepCount={state.steps.length} />}
       {tab === 'settings' && (

@@ -10,10 +10,37 @@
   --bubble: #E3EEF9;
   --error: #B42318;
   --error-tint: #FDECEA;
+  --on-go: #FFFFFF;                 /* text on green buttons */
+  --warn: #C98A1B;
+  --warn-tint: #FBF0DC;
+  --warn-ink: #7A5410;
+  --shadow: var(--shadow);
+  --scrim: var(--scrim);
   --font-display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Atkinson Hyperlegible Next', 'Segoe UI', system-ui, sans-serif;
   --radius: 10px;
   color-scheme: light;
+}
+
+/* Dark: slate surfaces, and a brighter mint green that holds its contrast on them.
+   Applies when chosen in the sidebar, or when the device is dark and no choice is saved. */
+:root[data-theme='dark'] {
+  --ink: #E4E9ED; --muted: #97A4B0; --paper: #141A20; --surface: #1C242C; --line: #2D3842;
+  --go: #4CC99A; --go-hover: #72D8B1; --go-tint: #1A3A30; --on-go: #0D1A14;
+  --bubble: #23364A; --error: #F2867A; --error-tint: #3A2220;
+  --warn: #E2B04F; --warn-tint: #3A2F17; --warn-ink: #F0CF8A;
+  --shadow: rgba(0, 0, 0, 0.45); --scrim: rgba(5, 8, 11, 0.7);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ink: #E4E9ED; --muted: #97A4B0; --paper: #141A20; --surface: #1C242C; --line: #2D3842;
+    --go: #4CC99A; --go-hover: #72D8B1; --go-tint: #1A3A30; --on-go: #0D1A14;
+    --bubble: #23364A; --error: #F2867A; --error-tint: #3A2220;
+    --warn: #E2B04F; --warn-tint: #3A2F17; --warn-ink: #F0CF8A;
+    --shadow: rgba(0, 0, 0, 0.45); --scrim: rgba(5, 8, 11, 0.7);
+    color-scheme: dark;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -53,8 +80,8 @@ a:hover { color: var(--go-hover); }
   border: 1px solid transparent; border-radius: var(--radius);
   font: 700 1rem/1 var(--font-body); cursor: pointer; text-decoration: none;
 }
-.btn-primary { background: var(--go); color: #fff; }
-.btn-primary:hover { background: var(--go-hover); color: #fff; }
+.btn-primary { background: var(--go); color: var(--on-go); }
+.btn-primary:hover { background: var(--go-hover); color: var(--on-go); }
 .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .btn-secondary:hover { border-color: var(--ink); color: var(--ink); }
 .btn-quiet { background: none; border: none; color: var(--muted); width: auto; height: auto; padding: 0.25rem 0; font-weight: 400; }
@@ -129,7 +156,7 @@ a:hover { color: var(--go-hover); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .text-error { color: var(--error); }
-.setup li[data-done]::before { content: '\2713'; background: var(--go); color: #fff; }
+.setup li[data-done]::before { content: '\2713'; background: var(--go); color: var(--on-go); }
 
 /* ── App shell: sidebar + main ─────────────────────────────────────────── */
 .shell { min-height: 100dvh; display: grid; grid-template-columns: 1fr; }
@@ -162,7 +189,7 @@ a:hover { color: var(--go-hover); }
 .side-menu summary { list-style: none; cursor: pointer; padding: 0 0.5rem; border-radius: 6px; color: var(--muted); }
 .side-menu summary::-webkit-details-marker { display: none; }
 .side-menu summary:hover { background: var(--paper); color: var(--ink); }
-.side-menu-list { position: absolute; right: 0; top: 1.75rem; z-index: 5; min-width: 11rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.25rem; display: grid; box-shadow: 0 8px 24px rgba(24, 33, 43, 0.12); }
+.side-menu-list { position: absolute; right: 0; top: 1.75rem; z-index: 5; min-width: 11rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.25rem; display: grid; box-shadow: 0 8px 24px var(--shadow); }
 .side-menu-list button { background: none; border: 0; text-align: left; padding: 0.5rem 0.625rem; font: inherit; font-size: 0.9375rem; border-radius: 6px; cursor: pointer; color: var(--ink); }
 .side-menu-list button:hover { background: var(--paper); }
 .side-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
@@ -178,10 +205,10 @@ a:hover { color: var(--go-hover); }
 /* Status dots and badges: green = on, amber = paused, grey = draft/archived. */
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex: none; background: var(--line); }
 .dot-active { background: var(--go); }
-.dot-paused { background: #C98A1B; }
+.dot-paused { background: var(--warn); }
 .badge { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; background: var(--paper); color: var(--muted); border: 1px solid var(--line); }
 .badge-active { background: var(--go-tint); color: var(--go-hover); border-color: transparent; }
-.badge-paused { background: #FBF0DC; color: #7A5410; border-color: transparent; }
+.badge-paused { background: var(--warn-tint); color: var(--warn-ink); border-color: transparent; }
 
 /* ── Small controls ────────────────────────────────────────────────────── */
 .btn-sm { height: 2.25rem; padding: 0 0.75rem; font-size: 0.9375rem; }
@@ -263,7 +290,7 @@ a:hover { color: var(--go-hover); }
 .settings { display: grid; gap: 1rem; }
 .day-toggles { display: flex; gap: 0.375rem; flex-wrap: wrap; }
 .day-toggles button { width: 3rem; height: 2.25rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: 700 0.875rem/1 var(--font-body); color: var(--muted); cursor: pointer; }
-.day-toggles button.on { background: var(--go); border-color: var(--go); color: #fff; }
+.day-toggles button.on { background: var(--go); border-color: var(--go); color: var(--on-go); }
 .card-danger { border-color: color-mix(in srgb, var(--error) 30%, var(--line)); }
 .trigger-card > .btn-quiet, .cond-group > .btn-quiet { justify-self: start; }
 
@@ -271,7 +298,7 @@ a:hover { color: var(--go-hover); }
 .seg { display: inline-flex; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
 .seg button { background: none; border: 0; padding: 0.375rem 0.75rem; border-radius: 7px; font: 700 0.875rem/1 var(--font-body); color: var(--muted); cursor: pointer; }
 .seg button:hover { color: var(--ink); }
-.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(24, 33, 43, 0.12); }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); }
 .badge-bad { background: var(--error-tint); color: var(--error); border-color: transparent; }
 
 /* ── Design library ────────────────────────────────────────────────────── */
@@ -296,7 +323,7 @@ a:hover { color: var(--go-hover); }
 .builder-canvas { flex: 1; min-height: 0; }
 
 /* ── Modals ────────────────────────────────────────────────────────────── */
-.modal-back { position: fixed; inset: 0; background: rgba(24, 33, 43, 0.45); display: grid; place-items: center; padding: 1rem; z-index: 50; }
+.modal-back { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; padding: 1rem; z-index: 50; }
 .modal { background: var(--surface); border-radius: 14px; width: min(42rem, 100%); max-height: 92dvh; overflow: auto; padding: 1.25rem 1.5rem 1.5rem; display: grid; gap: 1rem; }
 .modal-wide { width: min(68rem, 100%); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; }
@@ -314,12 +341,12 @@ a:hover { color: var(--go-hover); }
 .preview-findings ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .finding { padding: 0.625rem 0.75rem; border-radius: 8px; font-size: 0.9375rem; border-left: 3px solid var(--line); background: var(--paper); }
 .finding-high { border-left-color: var(--error); }
-.finding-medium { border-left-color: #C98A1B; }
+.finding-medium { border-left-color: var(--warn); }
 
 /* GrapesJS panels in Firstword colours (its four theme classes). */
 .builder .gjs-one-bg { background-color: var(--surface); }
 .builder .gjs-two-color { color: var(--ink); }
-.builder .gjs-three-bg { background-color: var(--go); color: #fff; }
+.builder .gjs-three-bg { background-color: var(--go); color: var(--on-go); }
 .builder .gjs-four-color, .builder .gjs-four-color-h:hover { color: var(--go); }
 .builder .gjs-pn-panel, .builder .gjs-pn-views-container, .builder .gjs-pn-views { border-color: var(--line); }
 .builder .gjs-pn-views-container { box-shadow: inset 1px 0 0 var(--line); }
@@ -361,3 +388,53 @@ a:hover { color: var(--go-hover); }
 .filters { margin-bottom: 0.25rem; }
 .nowrap { white-space: nowrap; }
 .table td.detail { max-width: 26rem; overflow-wrap: anywhere; color: var(--muted); }
+
+/* ── Wordmark ──────────────────────────────────────────────────────────────
+   "First" and "word" in two colours. On hover the emphasis passes from one word to
+   the other, like turns in a conversation: colours swap, "word" stretches out, "First"
+   tightens, and a cursor blinks as if the first word is being typed. */
+.wm { display: inline-flex; align-items: baseline; font: 760 1.375rem/1 var(--font-display); letter-spacing: -0.035em; text-decoration: none; }
+.wm-lg { font-size: 1.625rem; }
+.wm-first, .wm-word { transition: color 0.35s ease, font-stretch 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.wm-first { color: var(--ink); font-stretch: 100%; }
+.wm-word { color: var(--go); font-stretch: 78%; }
+.wm-caret { width: 0.12em; height: 0.82em; margin-left: 0.08em; align-self: center; border-radius: 1px; background: var(--go); opacity: 0; transition: opacity 0.2s; }
+.wm:hover .wm-first, .wm:focus-visible .wm-first { color: var(--go); font-stretch: 84%; }
+.wm:hover .wm-word, .wm:focus-visible .wm-word { color: var(--ink); font-stretch: 100%; }
+.wm:hover .wm-caret, .wm:focus-visible .wm-caret { opacity: 1; animation: wm-blink 1.05s steps(1) 0.35s infinite; }
+@keyframes wm-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wm-first, .wm-word { transition: color 0.2s ease; }
+  .wm:hover .wm-first, .wm:hover .wm-word { font-stretch: inherit; }
+  .wm:hover .wm-caret { animation: none; opacity: 0; }
+}
+
+/* ── Theme switch ──────────────────────────────────────────────────────── */
+.theme-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.theme-switch button { width: 1.875rem; height: 1.625rem; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.theme-switch button:hover { color: var(--ink); }
+.theme-switch button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); }
+.theme-switch svg { width: 15px; height: 15px; }
+.side-foot { flex-wrap: wrap; }
+
+/* ── A/B testing ───────────────────────────────────────────────────────── */
+.ab-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.ab-tab { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.ab-tab button { background: none; border: 0; cursor: pointer; font: 700 0.875rem/1 var(--font-body); color: var(--muted); padding: 0.4375rem 0.75rem; border-radius: 999px; }
+.ab-tab button:hover { color: var(--ink); }
+.ab-tab.on { background: var(--go); border-color: var(--go); }
+.ab-tab.on button { color: var(--on-go); }
+.ab-tab .ab-x { padding: 0.4375rem 0.625rem 0.4375rem 0; font-weight: 400; opacity: 0.8; }
+.ab-add { background: none; border: 1px dashed var(--line); border-radius: 999px; padding: 0.375rem 0.75rem; font: 700 0.875rem/1 var(--font-body); color: var(--muted); cursor: pointer; }
+.ab-add:hover { color: var(--go); border-color: var(--go); }
+.ab-start { font-weight: 700; color: var(--go); }
+.ab-start:hover { color: var(--go-hover); }
+.ab-results { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 0.75rem 0.875rem; display: grid; gap: 0.5rem; }
+.ab-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.ab-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.ab-table th { text-align: left; font-size: 0.8125rem; color: var(--muted); font-weight: 700; padding: 0.25rem 0.5rem; }
+.ab-table td { padding: 0.375rem 0.5rem; border-top: 1px solid var(--line); }
+.ab-v { display: inline-flex; align-items: center; gap: 0.5rem; }
+.ab-table tr.lead td { background: var(--go-tint); }
+.ab-key { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: 0.8125rem; }
+.ab-table tr.lead .ab-key { background: var(--go); border-color: var(--go); color: var(--on-go); }

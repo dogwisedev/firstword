@@ -26,7 +26,7 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
   const ownSteps = new Set(current.steps.map(s => s.id));
   if (body.steps.some(s => s.id && !ownSteps.has(s.id))) return fail(400, 'invalid', { problems: ['A step doesn’t belong to this sequence. Reload and try again.'] });
 
-  const designIds = body.steps.filter(s => s.format === 'design' && s.designId).map(s => s.designId!);
+  const designIds = body.steps.filter(s => s.format === 'design').flatMap(s => [s.designId, ...(s.variants ?? []).map(v => v.designId)]).filter((x): x is string => !!x);
   if (!(await designsBelong(ctx.tenantId, designIds))) return fail(400, 'invalid', { problems: ['A chosen design no longer exists. Choose another.'] });
 
   if (body.status === 'active') {

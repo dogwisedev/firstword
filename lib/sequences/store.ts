@@ -77,7 +77,8 @@ export async function saveSequence(tenantId: string, id: string, s: SequenceInpu
     ...s.steps.map((st, i) => {
       const design = st.channel === 'email' && st.format === 'design';
       const v = { channel: st.channel, delayMinutes: st.delayMinutes, subject: st.channel === 'email' ? st.subject ?? '' : null, body: design ? '' : st.body,
-        format: design ? 'design' as const : 'plain' as const, designId: design ? st.designId : null, position: i + 1 };
+        format: design ? 'design' as const : 'plain' as const, designId: design ? st.designId : null, position: i + 1,
+        variants: (st.variants ?? []).map(x => ({ key: x.key, subject: st.channel === 'email' ? x.subject ?? '' : null, body: design ? '' : x.body, designId: design ? x.designId : null })) };
       return db().insert(steps).values({ id: stepIds[i]!, tenantId, campaignId: id, ...v })
         .onConflictDoUpdate({ target: steps.id, set: v, where: and(eq(steps.tenantId, tenantId), eq(steps.campaignId, id)) });
     }),

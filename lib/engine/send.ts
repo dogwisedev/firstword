@@ -15,6 +15,7 @@ import { sendViaGmail, GmailNotConnectedError, GmailSendError } from '../integra
 import { fillFields, fieldsUsed, textToHtml, trackLinks, addBeforeBodyEnd, marketingFooter, openPixel, type Values } from './render';
 import { hubspotTimezone, nextSendTime } from './schedule';
 import { recordEvent } from './events';
+import { pickVersion, versionsOf } from './variants';
 
 const BATCH = 200;
 const RETRY_LATER_MS = 60 * 60 * 1000;
@@ -39,12 +40,12 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   const campaignIds = [...new Set(due.map(d => d.c.id))];
   const steps = await db().select().from(ST).where(inArray(ST.campaignId, campaignIds)).orderBy(asc(ST.position));
   const stepsOf = (id: string) => steps.filter(s => s.campaignId === id);
-  const designIds = [...new Set(steps.map(s => s.designId).filter((x): x is string => !!x))];
+  const designIds = [...new Set(steps.flatMap(s => versionsOf(s).map(v => v.designId)).filter((x): x is string => !!x))];
   const designs = new Map((designIds.length ? await db().select().from(DE).where(and(eq(DE.tenantId, ctx.tenantId), inArray(DE.id, designIds))) : []).map(d => [d.id, d]));
   const senders = await db().select().from(SE).where(and(eq(SE.tenantId, ctx.tenantId), eq(SE.active, true)));
   const mailboxes = new Map((await db().select().from(CO).where(and(eq(CO.tenantId, ctx.tenantId), eq(CO.provider, 'google')))).map(m => [m.id, m]));
 
-  const templates = steps.flatMap(s => [s.subject ?? '', s.body, s.designId ? designs.get(s.designId)?.html ?? '' : '']);
+  const templates = steps.flatMap(s => versionsOf(s).flatMap(v => [v.subject ?? '', v.body, v.designId ? designs.get(v.designId)?.html ?? '' : '']));
   const used = fieldsUsed(templates);
   const contacts = await readRecords(ctx.tenantId, 'contacts', due.map(d => d.e.contactId),
     ['email', 'firstname', 'lastname', 'phone', 'mobilephone', 'hubspot_owner_id', 'hs_timezone', 'hs_email_optout', ...used.contact]);
@@ -136,16 +137,17 @@ async function sendStep(ctx: TenantContext, a: {
   };
   const messageId = crypto.randomUUID();
   const unsub = unsubscribeToken(ctx.tenantId, e.id, email);
-  const subject = fillFields(step.subject ?? '', values).trim() || '(no subject)';
+  const version = pickVersion(step.id, e.contactId, versionsOf(step));
+  const subject = fillFields(version.subject ?? '', values).trim() || '(no subject)';
   let html: string, text: string;
   if (step.format === 'design') {
-    const d = step.designId ? a.designs.get(step.designId) : undefined;
+    const d = version.designId ? a.designs.get(version.designId) : undefined;
     if (!d) { await a.end(e, 'failed', 'The design for this step was deleted'); return; }
     const footer = marketingFooter({ brand: ctx.settings.brandName ?? ctx.tenant.name, address: ctx.settings.postalAddress ?? '', unsubscribeUrl: `${app}/u/${unsub}` });
     html = addBeforeBodyEnd(fillFields(d.html, values, true), footer.html);
     text = fillFields(d.text, values) + footer.text;
   } else {
-    text = fillFields(step.body, values);
+    text = fillFields(version.body, values);
     html = textToHtml(text);
   }
   html = trackLinks(html, url => `${app}/t/c/${sign(`c|${ctx.tenantId}|${messageId}|${url}`)}`, url => url.startsWith(`${app}/u/`));
@@ -153,14 +155,15 @@ async function sendStep(ctx: TenantContext, a: {
 
   // Recorded before sending: if anything crashes after Gmail accepts it, the next run sees it and won't send twice.
   await db().insert(M).values({ id: messageId, tenantId: ctx.tenantId, enrollmentId: e.id, campaignId: c.id, stepId: step.id, senderId: sender.id,
-    channel: 'email', contactId: e.contactId, toAddress: email, status: 'sent', sentAt: now });
+    channel: 'email', contactId: e.contactId, toAddress: email, status: 'sent', sentAt: now, variant: version.key });
   try {
     const r = await sendViaGmail(ctx.tenantId, box.id, {
       to: email, fromName: sender.name, subject, text, html,
       unsubscribeUrl: `${app}/api/unsubscribe/${unsub}`, headers: { 'X-Firstword-Message': messageId },
     });
     await db().update(M).set({ providerMessageId: r.id }).where(eq(M.id, messageId));
-    await recordEvent(ctx.tenantId, { type: 'sent', campaignId: c.id, enrollmentId: e.id, messageId, contactId: e.contactId, detail: `${subject} → ${email}` });
+    await recordEvent(ctx.tenantId, { type: 'sent', campaignId: c.id, enrollmentId: e.id, messageId, contactId: e.contactId,
+      detail: `${versionsOf(step).length > 1 ? `Version ${version.key}: ` : ''}${subject} → ${email}` });
     sum.sent++;
     await a.advance(e, c);
     try {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Wordmark } from '@/components/wordmark';
 
 export const metadata = { title: 'Terms of service' };
 const UPDATED = 'October 3, 2026';
@@ -6,7 +7,7 @@ const UPDATED = 'October 3, 2026';
 export default function Terms() {
   return (
     <main className="legal">
-      <Link href="/" className="wordmark">Firstword</Link>
+      <Wordmark />
       <h1>Terms of service</h1>
       <p className="updated">Last updated {UPDATED}</p>
       <p>These terms apply when you or your business use Firstword. By creating an account you agree to them. Questions: <a href="mailto:support@firstword.io">support@firstword.io</a>.</p>

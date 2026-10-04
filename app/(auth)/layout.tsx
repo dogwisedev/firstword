@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import { Wordmark } from '@/components/wordmark';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
       <main className="auth-main">
-        <Link href="/" className="wordmark">Firstword</Link>
+        <Wordmark large />
         <div className="auth-body">{children}</div>
       </main>
       <aside className="auth-aside" aria-label="How a sequence works">

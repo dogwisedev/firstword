@@ -1,8 +1,9 @@
 'use client';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { LIMITS, smsSegments, SENDER_FIELDS } from '@/lib/sequences/rules';
 import { newKey, type EStep, type Props } from './types';
 import { DesignPanel } from './design-panel';
+import { NEXT_KEYS, newVersion, VersionResults, VersionTabs, type VersionStats } from './ab';
 
 const UNITS = [{ label: 'days', m: 1440 }, { label: 'hours', m: 60 }, { label: 'minutes', m: 1 }] as const;
 function splitDelay(mins: number) {
@@ -17,10 +18,10 @@ const kindOf = (s: EStep): Kind => (s.channel === 'sms' ? 'sms' : s.format === '
 const MAX_WAIT = LIMITS.waitDays * 1440;
 const SENDER_LABELS: Record<string, string> = { first_name: 'First name', name: 'Full name', email: 'Email', booking_link: 'Booking link' };
 
-export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChange: (s: EStep[]) => void; props: Props }) {
+export function StepsEditor({ steps, onChange, props, results }: { steps: EStep[]; onChange: (s: EStep[]) => void; props: Props; results: Record<string, VersionStats[]> }) {
   const update = (i: number, patch: Partial<EStep>) => onChange(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const move = (i: number, d: -1 | 1) => { const n = [...steps]; [n[i], n[i + d]] = [n[i + d]!, n[i]!]; onChange(n); };
-  const add = (kind: Kind) => onChange([...steps, { k: newKey(), ...KIND[kind], delayMinutes: steps.length ? 1440 : 0, subject: kind === 'sms' ? null : '', body: '', designId: null }]);
+  const add = (kind: Kind) => onChange([...steps, { k: newKey(), ...KIND[kind], delayMinutes: steps.length ? 1440 : 0, subject: kind === 'sms' ? null : '', body: '', designId: null, variants: [] }]);
 
   return (
     <div className="steps">
@@ -28,7 +29,7 @@ export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChan
       <ol className="step-list">
         {steps.map((s, i) => (
           <li key={s.k} className="step">
-            <StepCard step={s} index={i} count={steps.length} props={props}
+            <StepCard step={s} index={i} count={steps.length} props={props} stats={s.id ? results[s.id] ?? [] : []}
               onChange={p => update(i, p)} onMove={d => move(i, d)} onRemove={() => onChange(steps.filter((_, j) => j !== i))} />
           </li>
         ))}
@@ -42,8 +43,8 @@ export function StepsEditor({ steps, onChange, props }: { steps: EStep[]; onChan
   );
 }
 
-function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
-  step: EStep; index: number; count: number; props: Props;
+function StepCard({ step, index, count, props, stats, onChange, onMove, onRemove }: {
+  step: EStep; index: number; count: number; props: Props; stats: VersionStats[];
   onChange: (p: Partial<EStep>) => void; onMove: (d: -1 | 1) => void; onRemove: () => void;
 }) {
   const subjectRef = useRef<HTMLInputElement>(null);
@@ -51,16 +52,36 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
   const lastFocus = useRef<'subject' | 'body'>('body');
   const { n, unit } = splitDelay(step.delayMinutes);
   const kind = kindOf(step);
-  const sms = kind === 'sms' ? smsSegments(step.body) : null;
+  const [active, setActive] = useState('A');
+  const current = step.variants.find(v => v.key === active);
+  const ver = current ?? { key: 'A', subject: step.subject, body: step.body, designId: step.designId };
+  const setVer = (p: { subject?: string | null; body?: string; designId?: string | null }) =>
+    current ? onChange({ variants: step.variants.map(v => (v.key === active ? { ...v, ...p } : v)) }) : onChange(p);
+  const testing = step.variants.length > 0;
+  function addVersion() {
+    const key = NEXT_KEYS.find(k => !step.variants.some(v => v.key === k));
+    if (!key) return;
+    onChange({ variants: [...step.variants, newVersion(step, key)] }); setActive(key);
+  }
+  function removeVersion(k: string) {
+    if (!confirm(`Remove version ${k}? Contacts already sent it keep their results in reports.`)) return;
+    onChange({ variants: step.variants.filter(v => v.key !== k) }); setActive('A');
+  }
+  function keep(k: string) {
+    if (!confirm(`Use version ${k} for everyone from now on? This ends the test. Results so far stay in Reports.`)) return;
+    const v = k === 'A' ? null : step.variants.find(x => x.key === k);
+    onChange({ ...(v ? { subject: v.subject, body: v.body, designId: v.designId } : {}), variants: [] }); setActive('A');
+  }
+  const sms = kind === 'sms' ? smsSegments(ver.body) : null;
   const id = `step-${step.k}`;
 
   function insert(token: string) {
     const target = lastFocus.current === 'subject' && step.channel === 'email' ? subjectRef.current : bodyRef.current;
     const field = lastFocus.current === 'subject' && step.channel === 'email' ? 'subject' : 'body';
-    const value = (field === 'subject' ? step.subject : step.body) ?? '';
+    const value = (field === 'subject' ? ver.subject : ver.body) ?? '';
     const start = target?.selectionStart ?? value.length;
     const end = target?.selectionEnd ?? value.length;
-    onChange({ [field]: value.slice(0, start) + token + value.slice(end) } as Partial<EStep>);
+    setVer({ [field]: value.slice(0, start) + token + value.slice(end) });
     requestAnimationFrame(() => { target?.focus(); target?.setSelectionRange(start + token.length, start + token.length); });
   }
 
@@ -92,22 +113,25 @@ function StepCard({ step, index, count, props, onChange, onMove, onRemove }: {
         <span className="hint">{index === 0 ? 'after the contact enters the sequence' : 'after the previous step'}</span>
       </div>
 
+      {testing && stats.some(r => r.sent > 0) && <VersionResults step={step} stats={stats} onKeep={keep} />}
+      {testing && <VersionTabs step={step} active={active} onPick={setActive} onAdd={addVersion} onRemove={removeVersion} />}
       {step.channel === 'email' && (
         <div className="field">
           <label htmlFor={`${id}-subject`}>Subject</label>
-          <input id={`${id}-subject`} ref={subjectRef} className="input" value={step.subject ?? ''} maxLength={200}
-            onFocus={() => (lastFocus.current = 'subject')} onChange={e => onChange({ subject: e.target.value })} />
+          <input id={`${id}-subject`} ref={subjectRef} className="input" value={ver.subject ?? ''} maxLength={200}
+            onFocus={() => (lastFocus.current = 'subject')} onChange={e => setVer({ subject: e.target.value })} />
         </div>
       )}
-      {kind === 'marketing' ? <DesignPanel designId={step.designId} onChange={designId => onChange({ designId })} /> : <div className="field">
+      {kind === 'marketing' ? <DesignPanel key={active} designId={ver.designId} onChange={designId => setVer({ designId })} /> : <div className="field">
         <label htmlFor={`${id}-body`}>Message</label>
-        <textarea id={`${id}-body`} ref={bodyRef} className="input textarea" rows={step.channel === 'email' ? 8 : 4} value={step.body}
-          onFocus={() => (lastFocus.current = 'body')} onChange={e => onChange({ body: e.target.value })} />
+        <textarea id={`${id}-body`} ref={bodyRef} className="input textarea" rows={step.channel === 'email' ? 8 : 4} value={ver.body}
+          onFocus={() => (lastFocus.current = 'body')} onChange={e => setVer({ body: e.target.value })} />
       </div>}
 
       <footer className="step-foot">
         {kind === 'marketing' ? <span className="hint">Add fields to the design in the builder. The subject can use fields too.</span> : null}
         <FieldPicker props={props} onPick={insert} />
+        {!testing && <button type="button" className="btn btn-quiet ab-start" onClick={addVersion}>+ A/B test</button>}
         {sms && <span className={`hint ${sms.chars > 1600 ? 'text-error' : ''}`}>
           {sms.chars} characters, {sms.segments} {sms.segments === 1 ? 'text' : 'texts'}{sms.unicode ? ' (emoji or special characters use more)' : ''}
         </span>}

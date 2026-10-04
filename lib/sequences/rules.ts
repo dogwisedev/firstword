@@ -7,6 +7,7 @@ import { z } from 'zod';
 export const OPERATORS = ['eq', 'neq', 'contains', 'known', 'unknown', 'gt', 'lt', 'before', 'after'] as const;
 export const NO_VALUE: ReadonlySet<string> = new Set(['known', 'unknown']);
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export const VARIANT_KEYS = ['B', 'C', 'D'] as const;
 
 /**
  * HubSpot search allows 5 OR-groups, 6 conditions per group, 18 in total. The engine adds one
@@ -32,6 +33,14 @@ const step = z.object({
   /** 'design' = marketing email built in the designer (email only). */
   format: z.enum(['plain', 'design']).default('plain'),
   designId: z.string().nullable().default(null),
+  /** A/B test: versions B, C, D. The step's own content is version A. */
+  variants: z.array(z.object({
+    key: z.enum(VARIANT_KEYS),
+    subject: z.string().max(200).nullable().default(null),
+    body: z.string().max(20000).default(''),
+    designId: z.string().nullable().default(null),
+  })).max(VARIANT_KEYS.length).default([])
+    .refine(v => new Set(v.map(x => x.key)).size === v.length, 'Each version needs its own letter.'),
 });
 
 const trigger = z.object({
@@ -99,16 +108,19 @@ export function readinessProblems(s: SequenceInput): string[] {
   if (s.steps.length === 0) p.push('Add at least one step.');
 
   s.steps.forEach((st, i) => {
-    const n = `Step ${i + 1}`;
     const design = st.channel === 'email' && st.format === 'design';
-    if (st.channel === 'email' && !st.subject?.trim()) p.push(`${n} needs a subject.`);
-    if (design && !st.designId) p.push(`${n} needs a design. Choose one or create a new one.`);
-    if (!design && !st.body.trim()) p.push(`${n} needs a message.`);
-    if (st.channel === 'sms' && [...st.body].length > LIMITS.smsChars) p.push(`${n} is longer than ${LIMITS.smsChars} characters.`);
-    for (const t of [...brokenTokens(st.subject ?? ''), ...brokenTokens(st.body)]) p.push(`${n}: ${t} isn't a field. Use the Insert field menu.`);
-    for (const t of [...tokensIn(st.subject ?? ''), ...tokensIn(st.body)]) {
-      if (!['contact', 'deal', 'sender'].includes(t.ns)) p.push(`${n}: ${t.raw} isn't a field. Fields start with contact., deal. or sender.`);
-      else if (t.ns === 'sender' && !(SENDER_FIELDS as readonly string[]).includes(t.field)) p.push(`${n}: ${t.raw} isn't a sender field.`);
+    const versions = [{ key: 'A', subject: st.subject, body: st.body, designId: st.designId }, ...(st.variants ?? [])];
+    for (const v of versions) {
+      const n = versions.length > 1 ? `Step ${i + 1}, version ${v.key}` : `Step ${i + 1}`;
+      if (st.channel === 'email' && !v.subject?.trim()) p.push(`${n} needs a subject.`);
+      if (design && !v.designId) p.push(`${n} needs a design. Choose one or create a new one.`);
+      if (!design && !v.body.trim()) p.push(`${n} needs a message.`);
+      if (st.channel === 'sms' && [...v.body].length > LIMITS.smsChars) p.push(`${n} is longer than ${LIMITS.smsChars} characters.`);
+      for (const t of [...brokenTokens(v.subject ?? ''), ...brokenTokens(v.body)]) p.push(`${n}: ${t} isn't a field. Use the Insert field menu.`);
+      for (const t of [...tokensIn(v.subject ?? ''), ...tokensIn(v.body)]) {
+        if (!['contact', 'deal', 'sender'].includes(t.ns)) p.push(`${n}: ${t.raw} isn't a field. Fields start with contact., deal. or sender.`);
+        else if (t.ns === 'sender' && !(SENDER_FIELDS as readonly string[]).includes(t.field)) p.push(`${n}: ${t.raw} isn't a sender field.`);
+      }
     }
   });
 
