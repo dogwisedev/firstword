@@ -14,6 +14,7 @@ import { readRecords, logEmail } from '../integrations/hubspot/records';
 import { sendViaGmail, GmailNotConnectedError, GmailSendError } from '../integrations/google/connection';
 import { fillFields, fieldsUsed, textToHtml, trackLinks, addBeforeBodyEnd, marketingFooter, openPixel, type Values } from './render';
 import { hubspotTimezone, nextSendTime } from './schedule';
+import { recordEvent } from './events';
 
 const BATCH = 200;
 const RETRY_LATER_MS = 60 * 60 * 1000;
@@ -68,6 +69,7 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   };
   const end = async (e: Enr, status: 'completed' | 'stopped' | 'failed', reason: string) => {
     await db().update(E).set({ status, endedAt: now, endReason: reason, nextSendAt: null, ...(status === 'failed' ? { lastError: reason } : {}) }).where(eq(E.id, e.id));
+    await recordEvent(ctx.tenantId, { type: status, campaignId: e.campaignId, enrollmentId: e.id, contactId: e.contactId, detail: reason });
     if (status === 'stopped') sum.stopped++; if (status === 'failed') sum.failed++;
   };
   const advance = async (e: Enr, c: Camp) => {
@@ -158,6 +160,7 @@ async function sendStep(ctx: TenantContext, a: {
       unsubscribeUrl: `${app}/api/unsubscribe/${unsub}`, headers: { 'X-Firstword-Message': messageId },
     });
     await db().update(M).set({ providerMessageId: r.id }).where(eq(M.id, messageId));
+    await recordEvent(ctx.tenantId, { type: 'sent', campaignId: c.id, enrollmentId: e.id, messageId, contactId: e.contactId, detail: `${subject} → ${email}` });
     sum.sent++;
     await a.advance(e, c);
     try {

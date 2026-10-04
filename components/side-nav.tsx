@@ -66,6 +66,8 @@ export function SideNav({ folders, sequences }: { folders: Folder[]; sequences: 
       <Link href="/app" className="side-link" aria-current={path === '/app' ? 'page' : undefined}>Home</Link>
       <Link href="/app/sequences" className="side-link" aria-current={path === '/app/sequences' ? 'page' : undefined}>Sequences</Link>
       <Link href="/app/designs" className="side-link" aria-current={path === '/app/designs' ? 'page' : undefined}>Designs</Link>
+      <Link href="/app/reports" className="side-link" aria-current={path.startsWith('/app/reports') ? 'page' : undefined}>Reports</Link>
+      <Link href="/app/activity" className="side-link" aria-current={path === '/app/activity' ? 'page' : undefined}>Activity</Link>
       <Link href="/app/senders" className="side-link" aria-current={path === '/app/senders' ? 'page' : undefined}>Senders</Link>
       <Link href="/app/settings" className="side-link" aria-current={path === '/app/settings' ? 'page' : undefined}>Settings</Link>
 

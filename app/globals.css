@@ -337,3 +337,27 @@ a:hover { color: var(--go-hover); }
 .legal p, .legal li { max-width: 40rem; }
 .legal ul { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.375rem; }
 .legal .updated { color: var(--muted); }
+
+/* ── Reports and activity ──────────────────────────────────────────────── */
+.stats { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.875rem 1rem; display: grid; gap: 0.125rem; }
+.stat-label { color: var(--muted); font-size: 0.875rem; font-weight: 700; }
+.stat-value { font: 650 1.625rem/1.2 var(--font-display); letter-spacing: -0.01em; }
+.tabs a { padding: 0.5rem 0.875rem; border-radius: 7px; font: 700 0.9375rem/1 var(--font-body); color: var(--muted); text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { background: var(--go-tint); color: var(--go-hover); }
+.chart { margin: 0; display: grid; gap: 0.5rem; }
+.chart svg { width: 100%; height: auto; }
+.chart-axis { font: 11px var(--font-body); fill: var(--muted); }
+.chart-base { stroke: var(--line); }
+.bar-sent { fill: color-mix(in srgb, var(--go) 28%, var(--surface)); }
+.bar-replied { fill: var(--go); }
+.key { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; vertical-align: -1px; margin: 0 0.25rem 0 0.75rem; }
+.key:first-child { margin-left: 0; }
+.key-sent { background: color-mix(in srgb, var(--go) 28%, var(--surface)); }
+.key-replied { background: var(--go); }
+.row-sub td { background: var(--paper); font-size: 0.875rem; }
+.row-sub td:first-child { padding-left: 2rem; }
+.filters { margin-bottom: 0.25rem; }
+.nowrap { white-space: nowrap; }
+.table td.detail { max-width: 26rem; overflow-wrap: anywhere; color: var(--muted); }

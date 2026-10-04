@@ -11,6 +11,7 @@ import { ceilings, clamp } from '../core/limits';
 import { zonedMidnight } from '../core/time';
 import { searchPage, dealContacts, type Hit } from '../integrations/hubspot/search';
 import { isUniqueViolation } from '../core/errors';
+import { recordEvent } from './events';
 
 const OVERLAP_MS = 5 * 60 * 1000;
 const MAX_PAGES_PER_TRIGGER = 10;          // 1,000 records per trigger per run; the rest continue next run
@@ -121,4 +122,5 @@ async function stop(ctx: TenantContext, t: Trigger, hits: Hit[], sum: TriggerSum
 
 async function log(ctx: TenantContext, t: Trigger, c: Pick<Campaign, 'id'>, contactId: string, dealId: string | null, action: 'enrolled' | 'skipped' | 'stopped', reason: string | null) {
   await db().insert(L).values({ tenantId: ctx.tenantId, triggerId: t.id, campaignId: c.id, contactId, dealId, action, reason });
+  await recordEvent(ctx.tenantId, { type: action, campaignId: c.id, contactId, detail: reason });
 }

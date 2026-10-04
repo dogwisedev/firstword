@@ -7,6 +7,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const [tenantId, messageId, ...rest] = p;
   const url = rest.join('|');   // the address itself may contain "|"
   if (!/^https?:\/\//i.test(url)) return new Response('This link is invalid.', { status: 400 });
-  try { await recordClick(tenantId!, messageId!); } catch { /* still send them on */ }
+  try { await recordClick(tenantId!, messageId!, url); } catch { /* still send them on */ }
   return Response.redirect(url, 302);
 }

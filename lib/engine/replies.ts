@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '../core/db';
 import type { TenantContext } from '../core/context';
 import { repliesSince } from '../integrations/hubspot/records';
+import { recordEvents } from './events';
 
 const OVERLAP_MS = 2 * 60 * 1000;
 const FIRST_LOOK_BACK_MS = 60 * 60 * 1000;
@@ -21,8 +22,9 @@ export async function checkReplies(ctx: TenantContext, now = new Date()): Promis
     const stopped = await db().update(E).set({ status: 'stopped', endedAt: now, endReason: 'Replied', nextSendAt: null })
       .where(and(eq(E.tenantId, ctx.tenantId), eq(E.status, 'active'), inArray(E.contactId, contactIds),
         inArray(E.campaignId, db().select({ id: CA.id }).from(CA).where(and(eq(CA.tenantId, ctx.tenantId), eq(CA.stopOnReply, true))))))
-      .returning({ id: E.id });
+      .returning({ id: E.id, campaignId: E.campaignId, contactId: E.contactId });
     replied = stopped.length;
+    await recordEvents(ctx.tenantId, stopped.map(s => ({ type: 'replied' as const, campaignId: s.campaignId, enrollmentId: s.id, contactId: s.contactId, detail: 'Reply logged in HubSpot' })));
     if (stopped.length) await db().update(M).set({ repliedAt: now })
       .where(and(eq(M.tenantId, ctx.tenantId), inArray(M.enrollmentId, stopped.map(s => s.id)), isNull(M.repliedAt)));
   }

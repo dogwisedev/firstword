@@ -40,6 +40,7 @@ export const messageStatus = pgEnum('message_status', ['sent', 'failed', 'bounce
 /** plain: a written email or text. design: a marketing email built in the designer. */
 export const stepFormat = pgEnum('step_format', ['plain', 'design']);
 export const designSource = pgEnum('design_source', ['builder', 'html']);
+export const eventType = pgEnum('event_type', ['enrolled', 'skipped', 'sent', 'failed', 'opened', 'clicked', 'replied', 'unsubscribed', 'stopped', 'completed']);
 
 // ── Tenants ─────────────────────────────────────────────────────────────────
 export const tenants = pgTable('tenants', {
@@ -181,6 +182,8 @@ export const campaignSteps = pgTable('campaign_steps', {
   format: stepFormat('format').notNull().default('plain'),
   /** Set when format is 'design'. A design in use can't be deleted. */
   designId: text('design_id').references(() => designs.id, { onDelete: 'no action' }),
+  /** A/B test: other versions of this step. The step's own content is version A. */
+  variants: jsonb('variants').$type<{ key: string; subject: string | null; body: string; designId: string | null }[]>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('campaign_steps_position_uq').on(t.campaignId, t.position)]);
@@ -253,6 +256,8 @@ export const messages = pgTable('messages', {
   contactId: text('contact_id').notNull(),
   toAddress: text('to_address').notNull(),
   providerMessageId: text('provider_message_id'),
+  /** Which A/B version was sent ('A' when the step has no test). */
+  variant: text('variant').notNull().default('A'),
   status: messageStatus('status').notNull(),
   error: text('error'),
   sentAt: ts('sent_at').notNull().defaultNow(),
@@ -264,6 +269,26 @@ export const messages = pgTable('messages', {
 }, t => [
   index('messages_campaign_idx').on(t.tenantId, t.campaignId, t.sentAt),
   index('messages_contact_idx').on(t.tenantId, t.contactId),
+]);
+
+/**
+ * Everything that happens to contacts in sequences, in order. Feeds the activity feed and
+ * reports. Opens and clicks get one row each, so repeat opens are visible too.
+ */
+export const events = pgTable('events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  tenantId: tenantId(),
+  type: eventType('type').notNull(),
+  campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
+  enrollmentId: text('enrollment_id').references(() => enrollments.id, { onDelete: 'set null' }),
+  messageId: text('message_id').references(() => messages.id, { onDelete: 'set null' }),
+  contactId: text('contact_id'),
+  /** Email address, link clicked, reason stopped, error. Shown in the activity feed. */
+  detail: text('detail'),
+  createdAt: createdAt(),
+}, t => [
+  index('events_feed_idx').on(t.tenantId, t.id),
+  index('events_campaign_idx').on(t.tenantId, t.campaignId, t.createdAt),
 ]);
 
 export const triggerLog = pgTable('trigger_log', {
