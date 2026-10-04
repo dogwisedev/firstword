@@ -91,10 +91,25 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
     router.refresh();
   }
 
+  /** How many contacts are in it right now, so the confirmation can say what will happen. */
+  async function inSequence(): Promise<number> {
+    const r = await fetch(`/api/sequences/${id}/contacts`);
+    if (!r.ok) return 0;
+    return ((await r.json()).contacts as { status: string }[]).filter(c => c.status === 'active' || c.status === 'paused').length;
+  }
+
   async function remove() {
-    if (!confirm('Delete this sequence? If anyone has been through it, it’s archived instead so its history stays.')) return;
+    const n = await inSequence();
+    const who = n === 1 ? '1 contact is' : `${n} contacts are`;
+    if (!confirm(n ? `${who} in this sequence. Deleting stops it for them, and they can join other sequences.\n\nDelete it?` : 'Delete this sequence?')) return;
     const res = await fetch(`/api/sequences/${id}`, { method: 'DELETE' });
     if (res.ok) { router.push('/app/sequences'); router.refresh(); }
+  }
+
+  async function pause() {
+    const n = await inSequence();
+    if (n && !confirm(`${n === 1 ? '1 contact' : `${n} contacts`} will wait in this sequence while it’s paused, and can’t join other sequences until it’s turned back on or they’re stopped.\n\nPause it?`)) return;
+    save('paused');
   }
 
   const customHours = state.sendStartMins != null;
@@ -110,7 +125,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
         </div>
         <div className="editor-actions">
           {state.status === 'active'
-            ? <button type="button" className="btn btn-secondary btn-auto" disabled={busy} onClick={() => save('paused')}>Pause</button>
+            ? <button type="button" className="btn btn-secondary btn-auto" disabled={busy} onClick={pause}>Pause</button>
             : state.status !== 'archived' && <button type="button" className="btn btn-secondary btn-auto" disabled={busy} onClick={() => save('active')}>Turn on</button>}
           <button type="button" className="btn btn-primary btn-auto" disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
@@ -205,7 +220,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
 
           <section className="card card-danger">
             <h2>Delete sequence</h2>
-            <p className="hint">Sequences that have already sent to someone are archived instead, so their history stays.</p>
+            <p className="hint">Stops the sequence for everyone in it. If it has already sent emails, it’s archived so reports keep its history.</p>
             <button type="button" className="btn btn-secondary btn-auto" onClick={remove}>Delete sequence</button>
           </section>
         </div>

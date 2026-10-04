@@ -29,6 +29,13 @@
       "when": 1791125827575,
       "tag": "0003_events_and_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791134656409,
+      "tag": "0004_release_archived",
+      "breakpoints": true
     }
   ]
 }

@@ -48,8 +48,8 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
 export const DELETE = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
   const bad = originCheck(req); if (bad) return bad;
   const { id } = await params;
-  const result = await deleteSequence(ctx.tenantId, id);
-  if (result === 'not_found') return fail(404, 'not_found');
-  await audit(ctx.tenantId, user.id, `sequence.${result}`, id);
-  return json({ result });
+  const r = await deleteSequence(ctx.tenantId, id);
+  if (r === 'not_found') return fail(404, 'not_found');
+  await audit(ctx.tenantId, user.id, `sequence.${r.result}`, id, { stopped: r.stopped });
+  return json(r);
 });

@@ -1,7 +1,8 @@
 // lib/sequences/store.ts — reading and saving sequences, steps, triggers and folders.
 // Every function takes the tenant id and filters on it: no query here can reach
 // another workspace's rows.
-import { and, asc, count, eq, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { recordEvents } from '../engine/events';
 import { db, schema } from '../core/db';
 import type { SequenceInput } from './rules';
 
@@ -96,17 +97,27 @@ export async function saveSequence(tenantId: string, id: string, s: SequenceInpu
   return claimed[0].version;
 }
 
-/** Sequences that have enrolled anyone are archived instead, so their history stays. */
-export async function deleteSequence(tenantId: string, id: string): Promise<'deleted' | 'archived' | 'not_found'> {
+/**
+ * Deleting stops the sequence for everyone in it, so they're free to join other sequences.
+ * A sequence that has sent something is archived to keep its history; one that never
+ * sent anything is removed completely.
+ */
+export async function deleteSequence(tenantId: string, id: string): Promise<{ result: 'deleted' | 'archived'; stopped: number } | 'not_found'> {
   const c = await db().select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id))).limit(1);
   if (!c[0]) return 'not_found';
-  const used = await db().select({ n: count() }).from(enrollments).where(and(eq(enrollments.tenantId, tenantId), eq(enrollments.campaignId, id)));
-  if ((used[0]?.n ?? 0) > 0) {
-    await db().update(campaigns).set({ status: 'archived', version: sql`${campaigns.version} + 1` }).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
-    return 'archived';
+  const sent = await db().select({ n: count() }).from(schema.messages).where(and(eq(schema.messages.tenantId, tenantId), eq(schema.messages.campaignId, id)));
+  if ((sent[0]?.n ?? 0) === 0) {
+    const inIt = await db().select({ n: count() }).from(enrollments)
+      .where(and(eq(enrollments.tenantId, tenantId), eq(enrollments.campaignId, id), inArray(enrollments.status, ['active', 'paused'])));
+    await db().delete(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));   // its enrollments go with it
+    return { result: 'deleted', stopped: inIt[0]?.n ?? 0 };
   }
-  await db().delete(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
-  return 'deleted';
+  const stopped = await db().update(enrollments).set({ status: 'stopped', endedAt: new Date(), endReason: 'Sequence deleted', nextSendAt: null })
+    .where(and(eq(enrollments.tenantId, tenantId), eq(enrollments.campaignId, id), inArray(enrollments.status, ['active', 'paused'])))
+    .returning({ id: enrollments.id, contactId: enrollments.contactId });
+  await recordEvents(tenantId, stopped.map(s => ({ type: 'stopped' as const, campaignId: id, enrollmentId: s.id, contactId: s.contactId, detail: 'Sequence deleted' })));
+  await db().update(campaigns).set({ status: 'archived', version: sql`${campaigns.version} + 1` }).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
+  return { result: 'archived', stopped: stopped.length };
 }
 
 export async function createFolder(tenantId: string, name: string): Promise<string> {

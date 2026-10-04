@@ -101,7 +101,9 @@ async function enroll(ctx: TenantContext, t: Trigger, c: Campaign, hits: Hit[], 
       // The database allows one active sequence per contact.
       if (isUniqueViolation(err, 'enrollments_one_active_uq')) {
         sum.skipped++;
-        await log(ctx, t, c, p.contactId, p.dealId, 'skipped', 'Already active in another sequence');
+        const holder = (await db().select({ name: CA.name, status: CA.status }).from(E).innerJoin(CA, eq(CA.id, E.campaignId))
+          .where(and(eq(E.tenantId, ctx.tenantId), eq(E.contactId, p.contactId), eq(E.status, 'active'))).limit(1))[0];
+        await log(ctx, t, c, p.contactId, p.dealId, 'skipped', holder ? `Already in "${holder.name}"${holder.status === 'paused' ? ' (paused)' : ''}` : 'Already active in another sequence');
       } else throw err;
     }
   }
