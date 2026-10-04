@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { DAYS, LIMITS, readinessProblems } from '@/lib/sequences/rules';
 import { StepsEditor } from './steps';
 import { TriggersEditor } from './triggers';
+import { ContactsTab } from './contacts';
 import { newKey, strip, type EState, type Props, type Sender } from './types';
 
 type ServerSeq = {
@@ -30,7 +31,7 @@ const limit = (v: string) => (v === '' ? null : Math.min(LIMITS.perDay, Math.max
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
-type Tab = 'steps' | 'triggers' | 'settings';
+type Tab = 'steps' | 'triggers' | 'contacts' | 'settings';
 
 export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace }: {
   initial: ServerSeq; senders: Sender[]; folders: { id: string; name: string }[]; hubspotConnected: boolean;
@@ -126,15 +127,16 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
       )}
 
       <div className="tabs" role="tablist">
-        {(['steps', 'triggers', 'settings'] as const).map(t => (
+        {(['steps', 'triggers', 'contacts', 'settings'] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-            {t === 'steps' ? `Steps (${state.steps.length})` : t === 'triggers' ? `Triggers (${state.triggers.length})` : 'Settings'}
+            {t === 'steps' ? `Steps (${state.steps.length})` : t === 'triggers' ? `Triggers (${state.triggers.length})` : t === 'contacts' ? 'Contacts' : 'Settings'}
           </button>
         ))}
       </div>
 
       {tab === 'steps' && <StepsEditor steps={state.steps} props={props} onChange={steps => set({ steps })} />}
       {tab === 'triggers' && <TriggersEditor triggers={state.triggers} props={props} hubspotConnected={hubspotConnected} onChange={triggers => set({ triggers })} />}
+      {tab === 'contacts' && <ContactsTab sequenceId={id} stepCount={state.steps.length} />}
       {tab === 'settings' && (
         <div className="settings">
           <section className="card">

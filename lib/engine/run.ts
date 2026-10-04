@@ -1,11 +1,13 @@
-// lib/engine/run.ts — one workspace's run: triggers now, sending in the next patch.
+// lib/engine/run.ts — one workspace's run: triggers, then replies, then sending.
 import { loadTenantContext, TenantUnavailableError } from '../core/context';
 import { acquireLock } from '../core/redis';
 import { tenantKey } from '../core/keys';
 import { getHubSpotConnection } from '../integrations/hubspot/connection';
 import { runTriggers, type TriggerSummary } from './triggers';
+import { checkReplies } from './replies';
+import { sendDue, type SendSummary } from './send';
 
-export type RunResult = { tenantId: string; status: 'done' | 'busy' | 'skipped'; reason?: string; triggers?: TriggerSummary; ms: number };
+export type RunResult = { tenantId: string; status: 'done' | 'busy' | 'skipped'; reason?: string; triggers?: TriggerSummary; replies?: { replied: number }; send?: SendSummary; ms: number };
 
 /** Holds a lock for the run so a slow run never overlaps the next 5-minute tick. */
 export async function runTenant(tenantId: string): Promise<RunResult> {
@@ -20,8 +22,12 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
   const release = await acquireLock(tenantKey(tenantId, 'run'), 290);
   if (!release) return res('busy');
   try {
+    // Order matters: stop triggers and replies first, so nobody gets a step they shouldn't.
     const triggers = await runTriggers(ctx);
-    if (triggers.errors.length) console.error(`[engine] ${tenantId} trigger errors`, triggers.errors);
-    return res('done', { triggers });
+    let replies = { replied: 0 };
+    try { replies = await checkReplies(ctx); } catch (err) { console.error(`[engine] ${tenantId} reply check failed`, (err as Error).message); }
+    const send = await sendDue(ctx);
+    if (triggers.errors.length || send.errors.length) console.error(`[engine] ${tenantId} errors`, [...triggers.errors, ...send.errors]);
+    return res('done', { triggers, replies, send });
   } finally { await release(); }
 }

@@ -12,7 +12,7 @@ Upstash Redis and QStash.
 - `lib/email/` — the product's own emails (Resend)
 - `lib/integrations/` — HubSpot and Gmail (Quo next): OAuth, encrypted tokens, API calls
 - `lib/sequences/` — sequence rules (validation, readiness) and storage
-- `lib/engine/` — the sending engine: 5-minute dispatch (Vercel Cron → QStash, one job per workspace), triggers
+- `lib/engine/` — the sending engine: 5-minute dispatch (Vercel Cron → QStash, one job per workspace), triggers, reply checks, sending, tracking and unsubscribes
 - `lib/designs/` — marketing email designs: storage, HTML cleaning, plain-text version, spam check
 - `app/builder/` — the full-screen design builder (GrapesJS, bundled)
 - `components/` — shared React components; `components/editor/` is the sequence editor
