@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireWorkspace } from '@/lib/auth/session';
 import { activity, EVENT_TYPES } from '@/lib/reports/queries';
 import { listSequences } from '@/lib/sequences/store';
+import { SectionTabs, ACTIVITY_TABS } from '@/components/section-tabs';
 
 export const metadata = { title: 'Activity' };
 const LABEL: Record<string, string> = { enrolled: 'Enrolled', sent: 'Sent', opened: 'Opened', clicked: 'Clicked', replied: 'Replied', unsubscribed: 'Unsubscribed',
@@ -20,6 +21,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const q = (extra: Record<string, string>) => `/app/activity?${new URLSearchParams({ ...(sp.seq ? { seq: sp.seq } : {}), ...(sp.type ? { type: sp.type } : {}), ...extra })}`;
   return (
     <main className="page page-wide">
+      <SectionTabs items={ACTIVITY_TABS} />
       <header className="page-head"><div><h1>Activity</h1><p>Everything that happened in your sequences, newest first. Times in {tz.replace(/_/g, ' ')}.</p></div></header>
       <form className="row-inline filters" method="get">
         <select name="seq" className="input input-sm" defaultValue={sp.seq ?? ''} aria-label="Sequence">

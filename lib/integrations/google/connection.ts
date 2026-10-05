@@ -96,7 +96,7 @@ async function markNeedsReauth(c: GmailConnection, reason: string) {
   if (was !== 'active' || !c.userId) return;
   const u = (await db().select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, c.userId)).limit(1))[0];
   if (!u) return;
-  const url = `${process.env.APP_URL?.replace(/\/+$/, '')}/app/senders`;
+  const url = `${process.env.APP_URL?.replace(/\/+$/, '')}/app/team`;
   sendProductEmail({
     to: u.email, subject: 'Reconnect your Gmail to keep sequences sending',
     text: `Google stopped letting Firstword send from ${c.externalAccountId}, so emails from it are paused.\n\nReconnect it here: ${url}`,

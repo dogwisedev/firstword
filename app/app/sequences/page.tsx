@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireWorkspace } from '@/lib/auth/session';
 import { listSequences } from '@/lib/sequences/store';
 import { NewSequenceButton } from '@/components/new-sequence-button';
+import { SectionTabs, SEQUENCE_TABS } from '@/components/section-tabs';
 
 export const metadata = { title: 'Sequences' };
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
@@ -14,6 +15,7 @@ export default async function SequencesPage() {
 
   return (
     <main className="page page-wide">
+      <SectionTabs items={SEQUENCE_TABS} />
       <header className="page-head">
         <div><h1>Sequences</h1><p>Each sequence sends a series of emails and texts, and stops when the contact replies.</p></div>
         <NewSequenceButton />

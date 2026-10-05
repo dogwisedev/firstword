@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireWorkspace } from '@/lib/auth/session';
 import { getSequence } from '@/lib/sequences/store';
 import { byStep, toRange } from '@/lib/reports/queries';
+import { SectionTabs, ACTIVITY_TABS } from '@/components/section-tabs';
 import { RangeTabs, num, pct } from '@/components/reports/bits';
 
 export const metadata = { title: 'Sequence report' };
@@ -17,6 +18,7 @@ export default async function SequenceReport({ params, searchParams }: { params:
   const steps = await byStep(ctx.tenantId, id, ctx.settings.defaultTimezone, days);
   return (
     <main className="page page-wide">
+      <SectionTabs items={ACTIVITY_TABS} />
       <header className="page-head">
         <div><p><Link href={`/app/reports?days=${days}`}>← Reports</Link></p><h1>{seq.name}</h1><p><Link href={`/app/sequences/${id}`}>Open the sequence</Link></p></div>
         <RangeTabs days={days} base={`/app/reports/${id}`} />

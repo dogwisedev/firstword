@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ImportModal } from './builder';
 import { SafeFrame, scoreLabel } from './modals';
+import { SectionTabs, SEQUENCE_TABS } from '../section-tabs';
 
 type D = { id: string; name: string; score: number | null; source: 'builder' | 'html'; updatedAt: string; html: string; usedIn: number };
 
@@ -30,8 +31,9 @@ export function DesignLibrary({ designs }: { designs: D[] }) {
 
   return (
     <main className="page page-wide">
+      <SectionTabs items={SEQUENCE_TABS} />
       <header className="page-head">
-        <div><h1>Designs</h1><p>Marketing emails you build once and use in any sequence step.</p></div>
+        <div><h1>Email designs</h1><p>Marketing emails you build once and use in any sequence step.</p></div>
         <div className="row-inline">
           <button type="button" className="btn btn-secondary btn-auto" onClick={() => setImporting(true)}>Import HTML</button>
           <button type="button" className="btn btn-primary btn-auto" onClick={() => create()}>New design</button>

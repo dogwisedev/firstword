@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireWorkspace } from '@/lib/auth/session';
 import { bySequence, daily, overview, toRange } from '@/lib/reports/queries';
+import { SectionTabs, ACTIVITY_TABS } from '@/components/section-tabs';
 import { DailyChart, RangeTabs, Stat, num, pct } from '@/components/reports/bits';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
@@ -14,6 +15,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [o, d, seqs] = await Promise.all([overview(ctx.tenantId, tz, days), daily(ctx.tenantId, tz, days), bySequence(ctx.tenantId, tz, days)]);
   return (
     <main className="page page-wide">
+      <SectionTabs items={ACTIVITY_TABS} />
       <header className="page-head">
         <div><h1>Reports</h1><p>Rates are out of messages sent in the period. Opens only count emails, and some email apps open emails automatically, so treat open rates as a rough guide.</p></div>
         <RangeTabs days={days} base="/app/reports" />

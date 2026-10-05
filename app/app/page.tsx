@@ -63,7 +63,7 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
         <li data-done={myGmail?.status === 'active' ? '' : undefined}>
           <h3>{myGmail ? 'Your Gmail' : 'Connect your Gmail'}</h3>
           <p>{myGmail?.status === 'active' ? `Connected as ${myGmail.externalAccountId}.` : myGmail ? 'Needs reconnecting.' : 'Sends emails from your own address, so replies come straight to you.'}</p>
-          <a className="btn btn-secondary" href="/app/senders">{myGmail?.status === 'active' ? 'Manage' : myGmail ? 'Reconnect' : 'Connect Gmail'}</a>
+          <a className="btn btn-secondary" href="/app/team">{myGmail?.status === 'active' ? 'Manage' : myGmail ? 'Reconnect' : 'Connect Gmail'}</a>
         </li>
       </ol>
     </main>

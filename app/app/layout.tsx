@@ -6,6 +6,7 @@ import { LogOutButton } from '@/components/workspace-forms';
 import { SideNav } from '@/components/side-nav';
 import { Wordmark } from '@/components/wordmark';
 import { ThemeSwitch } from '@/components/theme-switch';
+import { SettingsLink } from '@/components/section-tabs';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user, ctx } = await requireWorkspace();
@@ -22,9 +23,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           sequences={sequences.map(s => ({ id: s.id, name: s.name, status: s.status, folderId: s.folderId }))}
         />
         <div className="side-foot">
-          <ThemeSwitch />
-          <span className="who" title={user.email}>{user.email}</span>
-          <LogOutButton />
+          <div className="side-foot-row">
+            <ThemeSwitch />
+            <SettingsLink />
+          </div>
+          <div className="side-foot-row">
+            <span className="who" title={user.email}>{user.email}</span>
+            <LogOutButton />
+          </div>
         </div>
       </aside>
       <div className="shell-main">{children}</div>

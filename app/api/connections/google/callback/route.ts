@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const { user, ctx } = await requireWorkspace();
   const done = (q: string) => {
-    const res = NextResponse.redirect(`${appUrl()}/app/senders?${q}`);
+    const res = NextResponse.redirect(`${appUrl()}/app/team?${q}`);
     res.cookies.delete({ name: GOOGLE_STATE_COOKIE, path: GOOGLE_STATE_COOKIE_PATH });
     return res;
   };

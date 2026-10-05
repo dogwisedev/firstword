@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const { user, ctx } = await requireWorkspace();
-  if (!googleConfigured()) return NextResponse.redirect(`${appUrl()}/app/senders?gmail_error=not_configured`);
+  if (!googleConfigured()) return NextResponse.redirect(`${appUrl()}/app/team?gmail_error=not_configured`);
   const { state, nonce } = createState(ctx.tenantId, user.id);
   const res = NextResponse.redirect(gmailInstallUrl(state, user.email));
   res.cookies.set(GOOGLE_STATE_COOKIE, nonce, { httpOnly: true, secure: appUrl().startsWith('https://'), sameSite: 'lax', path: GOOGLE_STATE_COOKIE_PATH, maxAge: 600 });

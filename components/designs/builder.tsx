@@ -108,7 +108,7 @@ export function Builder({ initial, hubspotConnected, fieldDefs = [] }: { initial
   return (
     <div className="builder">
       <header className="builder-bar">
-        <Link href="/app/designs" className="btn btn-quiet" onClick={e => { if (dirty && !confirm('Leave without saving?')) e.preventDefault(); }}>← Designs</Link>
+        <Link href="/app/designs" className="btn btn-quiet" onClick={e => { if (dirty && !confirm('Leave without saving?')) e.preventDefault(); }}>← Email designs</Link>
         <input className="title-input builder-name" aria-label="Design name" value={name} maxLength={120} onChange={e => { setName(e.target.value); setDirty(true); }} />
         {dirty && <span className="hint">Unsaved changes</span>}
         <span className="spacer" />
