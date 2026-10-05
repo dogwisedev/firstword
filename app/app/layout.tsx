@@ -6,10 +6,11 @@ import { LogOutButton } from '@/components/workspace-forms';
 import { SideNav } from '@/components/side-nav';
 import { Wordmark } from '@/components/wordmark';
 import { ThemeSwitch } from '@/components/theme-switch';
+import { ImpersonationBanner } from '@/components/backstage';
 import { SettingsLink } from '@/components/section-tabs';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { user, ctx } = await requireWorkspace();
+  const { user, session, ctx } = await requireWorkspace();
   const { folders, sequences } = await listSequences(ctx.tenantId);
   return (
     <div className="shell">
@@ -33,7 +34,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <div className="shell-main">{children}</div>
+      <div className="shell-main">
+        {(session as { impersonatedBy?: string | null }).impersonatedBy && <ImpersonationBanner email={user.email} />}
+        {children}
+      </div>
     </div>
   );
 }

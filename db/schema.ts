@@ -51,8 +51,10 @@ export const tenants = pgTable('tenants', {
   slug: text('slug').notNull(),
   status: tenantStatus('status').notNull().default('trialing'),
   hubspotPortalId: text('hubspot_portal_id'),
-  /** Beta and v1.1 features switched on per tenant. */
+  /** Beta and v1.1 features switched on per tenant; also sendingPaused (set in Backstage). */
   features: jsonb('features').$type<Record<string, boolean>>().notNull().default({}),
+  /** standard, or free (comped in Backstage). Stripe adds the rest. */
+  plan: text('plan').notNull().default('standard'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [
@@ -354,6 +356,15 @@ export const auditLog = pgTable('audit_log', {
   meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
   createdAt: createdAt(),
 }, t => [index('audit_log_tenant_idx').on(t.tenantId, t.createdAt)]);
+
+/** Internal notes on a workspace, written in Backstage. Never shown to customers. */
+export const adminNotes = pgTable('admin_notes', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  tenantId: tenantId(),
+  author: text('author').notNull(),
+  body: text('body').notNull(),
+  createdAt: createdAt(),
+}, t => [index('admin_notes_tenant_idx').on(t.tenantId, t.createdAt)]);
 
 export const subscriptions = pgTable('subscriptions', {
   tenantId: text('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),

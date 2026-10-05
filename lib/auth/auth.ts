@@ -5,7 +5,7 @@
 // (afterCreateOrganization below), so the two can't drift apart.
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { organization } from 'better-auth/plugins';
+import { organization, admin } from 'better-auth/plugins';
 import { nextCookies } from 'better-auth/next-js';
 import { db } from '../core/db';
 import * as authSchema from '../../db/auth-schema';
@@ -95,6 +95,9 @@ export const auth = betterAuth({
         },
       },
     }),
+    // Platform admins (Backstage). The role is kept in sync with PLATFORM_ADMINS by
+    // lib/backstage/guard.ts; "log in as" sessions last an hour.
+    admin({ impersonationSessionDuration: 60 * 60 }),
     nextCookies(), // must stay last
   ],
 });

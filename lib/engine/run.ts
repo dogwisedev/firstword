@@ -16,6 +16,7 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
   let ctx;
   try { ctx = await loadTenantContext(tenantId); }
   catch (err) { if (err instanceof TenantUnavailableError) return res('skipped', { reason: err.reason }); throw err; }
+  if (ctx.tenant.features?.sendingPaused) return res('skipped', { reason: 'sending_paused' });   // set in Backstage
   const hubspot = await getHubSpotConnection(tenantId);
   if (hubspot?.status !== 'active') return res('skipped', { reason: 'hubspot_not_connected' });
 
