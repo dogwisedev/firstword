@@ -7,6 +7,7 @@ import { listGmailConnections } from '@/lib/integrations/google/connection';
 import { googleConfigured } from '@/lib/integrations/google/config';
 import { listFieldDefs } from '@/lib/fields/store';
 import { PeopleView, type Person } from '@/components/team';
+import { ensureMemberSender, sourceOf } from '@/lib/contacts/source';
 
 export const metadata = { title: 'Team' };
 
@@ -23,6 +24,8 @@ const ORDER: Record<string, number> = { owner: 0, admin: 1, member: 2 };
 export default async function TeamPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { user, role, ctx } = await requireWorkspace();
   const sp = await searchParams;
+  const firstword = sourceOf(ctx) === 'firstword';
+  if (firstword) for (const m of (await listTeam(ctx.tenantId)).members) await ensureMemberSender(ctx.tenantId, { id: m.userId, email: m.email, name: m.name });
   const [{ members, invites }, senders, mailboxes, defs] = await Promise.all([
     listTeam(ctx.tenantId), listSenders(ctx.tenantId), listGmailConnections(ctx.tenantId), listFieldDefs(ctx.tenantId),
   ]);
@@ -45,7 +48,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     ? { kind: 'info' as const, text: sp.unlinked ? 'Gmail connected, but no HubSpot user has this email address, so sequences won’t send from it yet. Use the same address as your HubSpot user.' : 'Gmail connected. Send yourself a test to check it works.' }
     : sp.gmail_error ? { kind: 'error' as const, text: GMAIL_ERRORS[sp.gmail_error] ?? GMAIL_ERRORS.failed! } : null;
 
-  return <PeopleView me={{ id: user.id, email: user.email.toLowerCase() }} myRole={role} googleReady={googleConfigured()} notice={notice}
+  return <PeopleView mode={firstword ? 'firstword' : 'hubspot'} me={{ id: user.id, email: user.email.toLowerCase() }} myRole={role} googleReady={googleConfigured()} notice={notice}
     appUrl={(process.env.APP_URL ?? '').replace(/\/+$/, '')} people={list} orphans={orphans}
     invites={role === 'member' ? [] : invites.map(i => ({ id: i.id, email: i.email, role: i.role, expiresAt: i.expiresAt.toISOString() }))}
     senderFields={defs.filter(d => d.scope === 'sender').map(d => ({ key: d.key, label: d.label }))} />;

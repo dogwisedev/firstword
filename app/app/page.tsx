@@ -1,10 +1,14 @@
-import { count, and, eq } from 'drizzle-orm';
+// Home: the three things a workspace needs. Where customer information comes from, which
+// address emails come from, and which number texts come from.
+import { and, count, eq } from 'drizzle-orm';
 import { requireWorkspace } from '@/lib/auth/session';
 import { db, schema } from '@/lib/core/db';
 import { getHubSpotConnection } from '@/lib/integrations/hubspot/connection';
 import { hubspotConfigured } from '@/lib/integrations/hubspot/config';
-import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
 import { listGmailConnections } from '@/lib/integrations/google/connection';
+import { sourceOf } from '@/lib/contacts/source';
+import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
+import { UseSpreadsheetButton } from '@/components/setup';
 
 export const metadata = { title: 'Home' };
 
@@ -19,53 +23,81 @@ const HUBSPOT_ERRORS: Record<string, string> = {
   failed: 'HubSpot couldn’t be connected. Try again.',
 };
 
+type Option = { name: string; text: React.ReactNode; state: 'on' | 'available' | 'off' | 'soon'; action?: React.ReactNode };
+
+function Section({ title, question, options }: { title: string; question: string; options: Option[] }) {
+  return (
+    <section className="setup-section">
+      <header><h2>{title}</h2><p>{question}</p></header>
+      <div className="choice-grid">
+        {options.map(o => (
+          <div key={o.name} className={`choice-card is-${o.state}`}>
+            <div className="choice-head"><strong>{o.name}</strong>
+              {o.state === 'on' && <span className="badge badge-active">In use</span>}
+              {o.state === 'soon' && <span className="badge">Coming soon</span>}</div>
+            <p>{o.text}</p>
+            {o.action}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function AppHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { user, role, ctx } = await requireWorkspace();
   const sp = await searchParams;
   const first = user.name?.split(' ')[0];
-  const canManage = role !== 'member';
-
-  const hubspot = await getHubSpotConnection(ctx.tenantId);
-  const myGmail = (await listGmailConnections(ctx.tenantId)).find(m => m.userId === user.id);
-  const senderCount = hubspot
-    ? (await db().select({ n: count() }).from(schema.senders)
-        .where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0
-    : 0;
+  const admin = role !== 'member';
+  const source = sourceOf(ctx);
+  const [hubspot, mailboxes, contactCount] = await Promise.all([
+    getHubSpotConnection(ctx.tenantId), listGmailConnections(ctx.tenantId),
+    db().select({ n: count() }).from(schema.contacts).where(eq(schema.contacts.tenantId, ctx.tenantId)).then(r => r[0]?.n ?? 0),
+  ]);
+  const senders = hubspot ? (await db().select({ n: count() }).from(schema.senders).where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0 : 0;
+  const myGmail = mailboxes.find(m => m.userId === user.id);
   const hubDomain = (hubspot?.meta as { hubDomain?: string } | undefined)?.hubDomain;
 
   const notice = sp.hubspot === 'connected'
-    ? { kind: 'info', text: senderCount === 1 ? 'HubSpot connected. 1 user imported as a sender.' : `HubSpot connected. ${senderCount} users imported as senders.` }
+    ? { kind: 'info', text: senders === 1 ? 'HubSpot connected. 1 user imported as a sender.' : `HubSpot connected. ${senders} users imported as senders.` }
     : sp.hubspot_error ? { kind: 'error', text: HUBSPOT_ERRORS[sp.hubspot_error] ?? HUBSPOT_ERRORS.failed! } : null;
 
+  const hubspotOption: Option = source === 'firstword'
+    ? { name: 'HubSpot', state: 'off', text: 'Not used: this workspace keeps its contacts in Firstword.' }
+    : hubspot?.status === 'active'
+      ? { name: 'HubSpot', state: 'on', text: <>Connected to {hubDomain ?? `portal ${hubspot.externalAccountId}`}. Contacts stay in HubSpot and Firstword reads them as they change.</>, action: admin ? <DisconnectHubSpotButton /> : undefined }
+      : hubspot ? { name: 'HubSpot', state: 'available', text: 'HubSpot stopped accepting Firstword’s access. Reconnect to keep sending.', action: admin ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/hubspot/start">Reconnect</a> : undefined }
+      : { name: 'HubSpot', state: 'available', text: 'Your contacts and deals stay in HubSpot. Firstword reads them and logs every message on the timeline.',
+          action: admin && hubspotConfigured() ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/hubspot/start">Connect HubSpot</a> : undefined };
+  const sheetOption: Option = source === 'firstword'
+    ? { name: 'Spreadsheet', state: 'on', text: <>Your contacts live in Firstword: {contactCount.toLocaleString()} so far. Upload Excel or CSV files, or add people by hand.</>, action: <a className="btn btn-secondary btn-sm btn-auto" href="/app/contacts">Open contacts</a> }
+    : source === 'hubspot'
+      ? { name: 'Spreadsheet', state: 'off', text: 'Not used while your contacts come from HubSpot.' }
+      : { name: 'Spreadsheet', state: 'available', text: 'Upload an Excel or CSV file, or a Google Sheet. Firstword keeps the contact list for you.', action: admin ? <UseSpreadsheetButton /> : undefined };
+
   return (
-    <main className="page">
-      <header>
+    <main className="page page-wide">
+      <header className="page-head"><div>
         <h1>{first ? `Welcome, ${first}` : 'Welcome'}</h1>
-        <p>Connect your tools to start your first sequence. HubSpot comes first: it&apos;s where your leads and deals live.</p>
-      </header>
+        <p>Three things to set up, then you can turn on your first sequence.</p>
+      </div></header>
       {notice && <p className={`notice notice-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
-      <ol className="setup">
-        <li data-done={hubspot?.status === 'active' ? '' : undefined}>
-          <h3>{hubspot ? 'HubSpot' : 'Connect HubSpot'}</h3>
-          {hubspot?.status === 'active' && <p>Connected to {hubDomain ?? `portal ${hubspot.externalAccountId}`}. {senderCount} {senderCount === 1 ? 'sender' : 'senders'}.</p>}
-          {hubspot?.status === 'needs_reauth' && <p className="text-error">HubSpot stopped accepting Firstword’s access. Reconnect to resume sending.</p>}
-          {!hubspot && <p>Lets Firstword read contacts and deals, and log every message on the contact&apos;s timeline.</p>}
-          {canManage && hubspotConfigured() && (hubspot?.status === 'active'
-            ? <DisconnectHubSpotButton />
-            : <a className="btn btn-primary" href="/api/connections/hubspot/start">{hubspot ? 'Reconnect' : 'Connect HubSpot'}</a>)}
-          {!canManage && !hubspot && <p>Ask a workspace owner or admin to connect HubSpot.</p>}
-        </li>
-        <li>
-          <h3>Connect Quo</h3>
-          <p>Sends texts from your team&apos;s Quo numbers.</p>
-          <button className="btn btn-secondary" disabled>Coming soon</button>
-        </li>
-        <li data-done={myGmail?.status === 'active' ? '' : undefined}>
-          <h3>{myGmail ? 'Your Gmail' : 'Connect your Gmail'}</h3>
-          <p>{myGmail?.status === 'active' ? `Connected as ${myGmail.externalAccountId}.` : myGmail ? 'Needs reconnecting.' : 'Sends emails from your own address, so replies come straight to you.'}</p>
-          <a className="btn btn-secondary" href="/app/team">{myGmail?.status === 'active' ? 'Manage' : myGmail ? 'Reconnect' : 'Connect Gmail'}</a>
-        </li>
-      </ol>
+      {!admin && !source && <p className="notice notice-info">Ask a workspace owner or admin to choose where customer information comes from.</p>}
+
+      <Section title="Customer data" question="Where should we get your customer information?" options={[
+        hubspotOption, sheetOption,
+        { name: 'Quo', state: 'soon', text: 'Use the contacts already in your Quo workspace. They stay in step automatically.' },
+      ]} />
+      <Section title="Email" question="Which address should emails come from?" options={[
+        myGmail?.status === 'active'
+          ? { name: 'Gmail', state: 'on', text: <>Sending as {myGmail.externalAccountId}. Each person on your team connects their own.</>, action: <a className="btn btn-secondary btn-sm btn-auto" href="/app/team">Manage</a> }
+          : { name: 'Gmail', state: 'available', text: myGmail ? 'Your Gmail needs reconnecting.' : 'Send from your own Gmail or Google Workspace address, so replies come straight to you.',
+              action: <a className="btn btn-primary btn-sm btn-auto" href="/app/team">{myGmail ? 'Reconnect' : 'Connect Gmail'}</a> },
+        { name: 'Outlook', state: 'soon', text: 'Microsoft 365, Outlook.com and Hotmail.' },
+      ]} />
+      <Section title="Text messages" question="Which number should texts come from?" options={[
+        { name: 'Quo', state: 'soon', text: 'Send from your team’s Quo numbers. Replies stop the sequence.' },
+      ]} />
     </main>
   );
 }

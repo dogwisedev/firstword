@@ -35,11 +35,12 @@ const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); retur
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
 type Tab = 'steps' | 'triggers' | 'contacts' | 'settings';
 
-export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace, fieldDefs, role }: {
+export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace, fieldDefs, role, mode = 'hubspot' }: {
   initial: ServerSeq; senders: Sender[]; folders: { id: string; name: string }[]; hubspotConnected: boolean;
   workspace: { sendStartMins: number; sendEndMins: number; sendDays: string[]; timezone: string };
   fieldDefs: { scope: 'sender' | 'workspace'; key: string; label: string }[];
   role: 'owner' | 'admin' | 'member';
+  mode?: 'hubspot' | 'firstword';
 }) {
   const member = role === 'member';
   const known = useMemo(() => knownFields(fieldDefs), [fieldDefs]);
@@ -63,7 +64,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
   useEffect(() => {
     if (!hubspotConnected) return;
     (async () => {
-      const get = async (o: string) => { const r = await fetch(`/api/hubspot/properties?object=${o}`); if (!r.ok) throw new Error(); return (await r.json()).properties; };
+      const get = async (o: string) => { const r = await fetch(`/api/contact-properties?object=${o}`); if (!r.ok) throw new Error(); return (await r.json()).properties; };
       try { const [contact, deal] = await Promise.all([get('contact'), get('deal')]); setProps({ contact, deal, loaded: true, error: null }); }
       catch { setProps(p => ({ ...p, loaded: true, error: 'Couldn’t load HubSpot fields' })); }
     })();
@@ -162,7 +163,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
       </div>
 
       {tab === 'steps' && <StepsEditor steps={state.steps} props={{ ...props, ...custom }} results={results} onChange={steps => set({ steps })} />}
-      {tab === 'triggers' && <TriggersEditor triggers={state.triggers} props={props} hubspotConnected={hubspotConnected} onChange={triggers => set({ triggers })} />}
+      {tab === 'triggers' && <TriggersEditor mode={mode} triggers={state.triggers} props={props} hubspotConnected={hubspotConnected} onChange={triggers => set({ triggers })} />}
       {tab === 'contacts' && <ContactsTab sequenceId={id} stepCount={state.steps.length} />}
       {tab === 'settings' && (
         <div className="settings">
@@ -170,7 +171,7 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
             <h2>Who sends it</h2>
             <fieldset className="choices-inline">
               <legend className="sr-only">Sender</legend>
-              <label><input type="radio" checked={state.senderRule === 'deal_owner'} onChange={() => set({ senderRule: 'deal_owner' })} /> The deal owner</label>
+              {mode === 'hubspot' && <label><input type="radio" checked={state.senderRule === 'deal_owner'} onChange={() => set({ senderRule: 'deal_owner' })} /> The deal owner</label>}
               <label><input type="radio" checked={state.senderRule === 'contact_owner'} onChange={() => set({ senderRule: 'contact_owner' })} /> The contact owner</label>
               <label><input type="radio" checked={state.senderRule === 'fixed'} onChange={() => set({ senderRule: 'fixed', fixedSenderId: state.fixedSenderId ?? activeSenders[0]?.id ?? null })} /> One person</label>
             </fieldset>

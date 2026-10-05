@@ -50,6 +50,13 @@
       "when": 1791190399481,
       "tag": "0006_backstage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791195407533,
+      "tag": "0007_contacts",
+      "breakpoints": true
     }
   ]
 }

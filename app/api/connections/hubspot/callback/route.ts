@@ -6,6 +6,8 @@ import { readState } from '@/lib/integrations/hubspot/oauth';
 import { connectHubSpot, HubSpotConnectError } from '@/lib/integrations/hubspot/connection';
 import { applyPortalTimezone, syncOwners } from '@/lib/integrations/hubspot/sync';
 import { audit } from '@/lib/core/audit';
+import { and, eq, isNull } from 'drizzle-orm';
+import { db, schema } from '@/lib/core/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +35,7 @@ export async function GET(req: NextRequest) {
   try {
     const { hubId, hubDomain } = await connectHubSpot({ tenantId: ctx.tenantId, userId: user.id, code });
     await audit(ctx.tenantId, user.id, 'hubspot.connected', hubId, { hubDomain });
+    await db().update(schema.tenants).set({ contactSource: 'hubspot' }).where(and(eq(schema.tenants.id, ctx.tenantId), isNull(schema.tenants.contactSource)));
   } catch (err) {
     if (err instanceof HubSpotConnectError) return done(`hubspot_error=${err.code}`);
     console.error('[hubspot] connect failed', err);

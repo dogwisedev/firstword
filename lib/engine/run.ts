@@ -5,6 +5,7 @@ import { tenantKey } from '../core/keys';
 import { getHubSpotConnection } from '../integrations/hubspot/connection';
 import { runTriggers, type TriggerSummary } from './triggers';
 import { checkReplies } from './replies';
+import { sourceOf } from '../contacts/source';
 import { sendDue, type SendSummary } from './send';
 
 export type RunResult = { tenantId: string; status: 'done' | 'busy' | 'skipped'; reason?: string; triggers?: TriggerSummary; replies?: { replied: number }; send?: SendSummary; ms: number };
@@ -17,8 +18,9 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
   try { ctx = await loadTenantContext(tenantId); }
   catch (err) { if (err instanceof TenantUnavailableError) return res('skipped', { reason: err.reason }); throw err; }
   if (ctx.tenant.features?.sendingPaused) return res('skipped', { reason: 'sending_paused' });   // set in Backstage
-  const hubspot = await getHubSpotConnection(tenantId);
-  if (hubspot?.status !== 'active') return res('skipped', { reason: 'hubspot_not_connected' });
+  const source = sourceOf(ctx);
+  if (!source) return res('skipped', { reason: 'no_contact_source' });
+  if (source === 'hubspot' && (await getHubSpotConnection(tenantId))?.status !== 'active') return res('skipped', { reason: 'hubspot_not_connected' });
 
   const release = await acquireLock(tenantKey(tenantId, 'run'), 290);
   if (!release) return res('busy');
@@ -26,7 +28,7 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
     // Order matters: stop triggers and replies first, so nobody gets a step they shouldn't.
     const triggers = await runTriggers(ctx);
     let replies = { replied: 0 };
-    try { replies = await checkReplies(ctx); } catch (err) { console.error(`[engine] ${tenantId} reply check failed`, (err as Error).message); }
+    if (source === 'hubspot') try { replies = await checkReplies(ctx); } catch (err) { console.error(`[engine] ${tenantId} reply check failed`, (err as Error).message); }
     const send = await sendDue(ctx);
     if (triggers.errors.length || send.errors.length) console.error(`[engine] ${tenantId} errors`, [...triggers.errors, ...send.errors]);
     return res('done', { triggers, replies, send });

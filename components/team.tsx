@@ -20,10 +20,12 @@ const call = async (url: string, method: string, body?: unknown) => {
 const date = (s: string) => new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
-export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, orphans, invites, senderFields }: {
+export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, orphans, invites, senderFields, mode = 'hubspot' }: {
   me: { id: string; email: string }; myRole: Role; googleReady: boolean; notice: { kind: 'info' | 'error'; text: string } | null;
   appUrl: string; people: Person[]; orphans: (Mailbox & { email: string })[]; invites: Invite[]; senderFields: { key: string; label: string }[];
+  mode?: 'hubspot' | 'firstword';
 }) {
+  const hub = mode === 'hubspot';
   const router = useRouter();
   const [msg, setMsg] = useState(notice);
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
   return (
     <main className="page page-wide">
       <header className="page-head"><div><h1>Team</h1>
-        <p>Your people and your HubSpot users in one list. Each person sends from their own Gmail, so replies come straight back to them.</p></div></header>
+        <p>{hub ? 'Your people and your HubSpot users in one list.' : 'Your people.'} Each person sends from their own Gmail, so replies come straight back to them.</p></div></header>
       {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
       {mine?.senderId && !mine.mailbox && googleReady && (
@@ -112,7 +114,7 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
                 <td><strong>{p.name ?? p.email}</strong>{p.email === me.email && <span className="hint"> (you)</span>}
                   {p.name && <div className="hint">{p.email}</div>}
                   {!p.userId && <div className="hint">In HubSpot, not in Firstword yet</div>}
-                  {p.userId && !p.senderId && <div className="hint">Not a HubSpot user, so sequences can’t send as them</div>}</td>
+                  {hub && p.userId && !p.senderId && <div className="hint">Not a HubSpot user, so sequences can’t send as them</div>}</td>
                 <td>{p.memberId ? (myRole === 'owner' && p.role !== 'owner'
                   ? <select className="input input-sm" value={p.role} aria-label={`Role for ${p.email}`}
                       onChange={async e => { const { ok, data } = await call(`/api/team/members/${p.memberId}`, 'PATCH', { role: e.target.value }); show(ok, data, `${p.email} is now ${ROLE[e.target.value]!.toLowerCase()}.`); }}>
@@ -159,10 +161,10 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
         </section>
       )}
 
-      <details className="card help">
+      {hub && <details className="card help">
         <summary>How replies stop sequences</summary>
         <p>Firstword spots email replies through HubSpot, so each person’s inbox needs to be connected to HubSpot (in HubSpot: <strong>Settings → General → Email → Connect personal email</strong>). Without it, a sequence keeps going after someone replies. Text replies always stop a sequence.</p>
-      </details>
+      </details>}
     </main>
   );
 }

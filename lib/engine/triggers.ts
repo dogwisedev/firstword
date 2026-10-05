@@ -9,7 +9,8 @@ import { db, schema } from '../core/db';
 import type { TenantContext } from '../core/context';
 import { ceilings, clamp } from '../core/limits';
 import { zonedMidnight } from '../core/time';
-import { searchPage, dealContacts, lastChanged, type Hit } from '../integrations/hubspot/search';
+import { searchPage as hubspotSearch, dealContacts, lastChanged as hubspotLastChanged, type Hit } from '../integrations/hubspot/search';
+import { searchFirstword, lastChangedFirstword, sourceOf } from '../contacts/source';
 import { isUniqueViolation } from '../core/errors';
 import { recordEvent } from './events';
 
@@ -45,7 +46,9 @@ async function runOne(ctx: TenantContext, t: Trigger, c: Campaign, now: Date, su
 
   for (let page = 0; page < MAX_PAGES_PER_TRIGGER; page++) {
     if (page) await new Promise(r => setTimeout(r, PAGE_PAUSE_MS));
-    const { hits, next } = await searchPage(ctx.tenantId, t.object, t.conditions, since, after);
+    const { hits, next } = sourceOf(ctx) === 'firstword'
+      ? await searchFirstword(ctx.tenantId, t.conditions, since, after, t.createdAt.getTime())
+      : await hubspotSearch(ctx.tenantId, t.object, t.conditions, since, after);
     const outcome = t.kind === 'stop' ? await stop(ctx, t, hits, sum) : await enroll(ctx, t, c, hits, now, sum);
     if (outcome.haltedAt !== undefined) { lastSeen = outcome.haltedAt; break; }   // daily limit reached
     if (hits.length) lastSeen = hits[hits.length - 1]!.modifiedAt;
@@ -83,7 +86,9 @@ async function enroll(ctx: TenantContext, t: Trigger, c: Campaign, hits: Hit[], 
   // emails Firstword logs on the timeline) doesn't count, so a finished contact can't loop.
   const reentry = t.allowReenroll ? people.filter(p => { const prev = existing.get(p.contactId); return prev && prev.status !== 'active' && prev.status !== 'paused'; }) : [];
   const changedAt = reentry.length
-    ? await lastChanged(ctx.tenantId, t.object, [...new Set(reentry.map(p => (t.object === 'deal' ? p.dealId! : p.contactId)))], t.conditions.flat().map(c => c.property))
+    ? sourceOf(ctx) === 'firstword'
+      ? await lastChangedFirstword(ctx.tenantId, [...new Set(reentry.map(p => p.contactId))])
+      : await hubspotLastChanged(ctx.tenantId, t.object, [...new Set(reentry.map(p => (t.object === 'deal' ? p.dealId! : p.contactId)))], t.conditions.flat().map(c => c.property))
     : new Map<string, number>();
 
   for (const p of people) {

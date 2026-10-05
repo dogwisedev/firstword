@@ -1,6 +1,6 @@
 // lib/fields/rules.ts — custom sender and workspace fields.
 export const BUILT_IN_SENDER = ['first_name', 'name', 'email', 'booking_link'] as const;
-export type FieldDef = { id?: string; scope: 'sender' | 'workspace'; key: string; label: string };
+export type FieldDef = { id?: string; scope: 'sender' | 'workspace' | 'contact'; key: string; label: string };
 export type KnownFields = { sender: string[]; workspace: string[] };
 
 /** "Review link" -> "review_link". Keys are what people type inside {{ }}. */

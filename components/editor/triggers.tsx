@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { LIMITS, NO_VALUE } from '@/lib/sequences/rules';
 import { newKey, type ETrigger, type Props, type Property } from './types';
 
+/** Firstword mode's "anyone new who's added" (see lib/contacts/source.ts ADDED). */
+const ADDED = '__added';
+
 type Cond = ETrigger['conditions'][number][number];
 type Op = Cond['operator'];
 
@@ -19,9 +22,10 @@ function opsFor(p?: Property): Op[] {
 }
 const blankCond = (): Cond => ({ property: '', operator: 'eq', value: '' });
 
-export function TriggersEditor({ triggers, onChange, props, hubspotConnected }: {
-  triggers: ETrigger[]; onChange: (t: ETrigger[]) => void; props: Props; hubspotConnected: boolean;
+export function TriggersEditor({ triggers, onChange, props, hubspotConnected, mode = 'hubspot' }: {
+  triggers: ETrigger[]; onChange: (t: ETrigger[]) => void; props: Props; hubspotConnected: boolean; mode?: 'hubspot' | 'firstword';
 }) {
+  const sheet = mode === 'firstword';
   const update = (k: string, patch: Partial<ETrigger>) => onChange(triggers.map(t => (t.k === k ? { ...t, ...patch } : t)));
   const add = (kind: 'start' | 'stop') => onChange([...triggers, {
     k: newKey(), kind, object: 'contact', conditions: [[blankCond()]], mode: 'new_only', allowReenroll: false, dealContacts: 'primary', active: true,
@@ -30,17 +34,28 @@ export function TriggersEditor({ triggers, onChange, props, hubspotConnected }: 
 
   return (
     <div className="triggers">
-      {!hubspotConnected && <p className="notice notice-info">Connect HubSpot on the Home page to pick properties and check matches.</p>}
+      {!hubspotConnected && <p className="notice notice-info">Choose where your customer data comes from on the Home page to pick fields and check matches.</p>}
+      {sheet && (
+        <div className="card tip">
+          <strong>Using a spreadsheet?</strong>
+          <p>Pick <strong>Anyone new who’s added</strong> to start everyone you add from now on. Or use a column as a switch: add a column like <strong>Status</strong> to your spreadsheet, set <strong>Start when Status is Quoted</strong> here and <strong>Stop when Status is Booked</strong>. Each time you upload the sheet again, anyone you’ve changed to Quoted starts this sequence, and anyone marked Booked stops.</p>
+        </div>
+      )}
       <section className="trigger-section">
         <header><h2>Start when</h2><p>Contacts who match any of these join the sequence.</p></header>
-        {list('start').map(t => <TriggerCard key={t.k} t={t} props={props} hubspotConnected={hubspotConnected}
+        {sheet && !list('start').some(t => t.conditions.flat().some(c => c.property === ADDED)) && (
+          <button type="button" className="btn btn-secondary btn-auto" disabled={triggers.length >= LIMITS.triggers} onClick={() => onChange([...triggers, {
+            k: newKey(), kind: 'start', object: 'contact', conditions: [[{ property: ADDED, operator: 'known' }]], mode: 'new_only', allowReenroll: false, dealContacts: 'primary', active: true,
+          }])}>+ Anyone new who’s added</button>
+        )}
+        {list('start').map(t => <TriggerCard key={t.k} sheet={sheet} t={t} props={props} hubspotConnected={hubspotConnected}
           onChange={p => update(t.k, p)} onRemove={() => onChange(triggers.filter(x => x.k !== t.k))} />)}
         {list('start').length === 0 && <p className="hint">No start triggers. Contacts can still be added through the API.</p>}
         <button type="button" className="btn btn-secondary btn-auto" disabled={triggers.length >= LIMITS.triggers} onClick={() => add('start')}>+ Start trigger</button>
       </section>
       <section className="trigger-section">
         <header><h2>Stop when</h2><p>Contacts who match any of these leave the sequence before the last step. Replies stop it too, unless you switch that off in Settings.</p></header>
-        {list('stop').map(t => <TriggerCard key={t.k} t={t} props={props} hubspotConnected={hubspotConnected}
+        {list('stop').map(t => <TriggerCard key={t.k} sheet={sheet} t={t} props={props} hubspotConnected={hubspotConnected}
           onChange={p => update(t.k, p)} onRemove={() => onChange(triggers.filter(x => x.k !== t.k))} />)}
         <button type="button" className="btn btn-secondary btn-auto" disabled={triggers.length >= LIMITS.triggers} onClick={() => add('stop')}>+ Stop trigger</button>
       </section>
@@ -48,8 +63,8 @@ export function TriggersEditor({ triggers, onChange, props, hubspotConnected }: 
   );
 }
 
-function TriggerCard({ t, props, hubspotConnected, onChange, onRemove }: {
-  t: ETrigger; props: Props; hubspotConnected: boolean; onChange: (p: Partial<ETrigger>) => void; onRemove: () => void;
+function TriggerCard({ t, props, hubspotConnected, onChange, onRemove, sheet = false }: {
+  t: ETrigger; props: Props; hubspotConnected: boolean; sheet?: boolean; onChange: (p: Partial<ETrigger>) => void; onRemove: () => void;
 }) {
   const [count, setCount] = useState<{ n?: number; error?: string; busy?: boolean }>({});
   const list = t.object === 'contact' ? props.contact : props.deal;
@@ -67,7 +82,7 @@ function TriggerCard({ t, props, hubspotConnected, onChange, onRemove }: {
 
   async function check() {
     setCount({ busy: true });
-    const res = await fetch('/api/hubspot/match-count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ object: t.object, conditions: t.conditions }) });
+    const res = await fetch('/api/contact-match-count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ object: t.object, conditions: t.conditions }) });
     const data = await res.json().catch(() => ({}));
     setCount(res.ok ? { n: data.count } : { error: data.problems?.[0] ?? 'Couldn’t check with HubSpot. Fill in every condition, then try again.' });
   }
@@ -76,11 +91,12 @@ function TriggerCard({ t, props, hubspotConnected, onChange, onRemove }: {
     <article className="card trigger-card">
       <header className="trigger-top">
         <label className="inline-field">
+          {sheet ? <span>{t.kind === 'start' ? 'When a contact matches' : 'When the contact matches'}</span> : <>
           <span>{t.kind === 'start' ? 'When a' : 'When the'}</span>
           <select className="input input-sm" value={t.object} onChange={e => { onChange({ object: e.target.value as ETrigger['object'], conditions: [[blankCond()]] }); setCount({}); }}>
             <option value="contact">contact</option><option value="deal">deal</option>
           </select>
-          <span>matches</span>
+          <span>matches</span></>}
         </label>
         <button type="button" className="icon-btn" onClick={onRemove} aria-label="Remove trigger">✕</button>
       </header>
@@ -93,6 +109,14 @@ function TriggerCard({ t, props, hubspotConnected, onChange, onRemove }: {
               const prop = byName.get(c.property);
               const ops = opsFor(prop);
               return (
+                c.property === ADDED ? (
+                  <div className="cond-row" key={ci}>
+                    {ci > 0 && <span className="cond-and">and</span>}
+                    <span className="badge badge-active">Anyone new who’s added</span>
+                    <span className="hint">from now on, by any upload or by hand</span>
+                    <button type="button" className="icon-btn" onClick={() => removeCond(g, ci)} aria-label="Remove condition">✕</button>
+                  </div>
+                ) :
                 <div className="cond-row" key={ci}>
                   {ci > 0 && <span className="cond-and">and</span>}
                   {list.length > 0 ? (

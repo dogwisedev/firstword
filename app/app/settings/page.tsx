@@ -16,5 +16,5 @@ export default async function SettingsPage() {
     emailsPerSenderPerDay: s.emailsPerSenderPerDay, textsPerNumberPerDay: s.textsPerNumberPerDay,
     warmupEnabled: s.warmupEnabled, notificationEmail: s.notificationEmail,
   }} />
-  <div className="page" style={{ paddingTop: 0 }}><FieldsSettings defs={defs} values={s.fields ?? {}} bookingLinkFallback={s.bookingLinkFallback} canEdit={role !== 'member'} /></div></>;
+  <div className="page" style={{ paddingTop: 0 }}><FieldsSettings defs={defs.filter(d => d.scope !== 'contact') as never} values={s.fields ?? {}} bookingLinkFallback={s.bookingLinkFallback} canEdit={role !== 'member'} /></div></>;
 }

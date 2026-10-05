@@ -40,7 +40,9 @@ export const messageStatus = pgEnum('message_status', ['sent', 'failed', 'bounce
 /** plain: a written email or text. design: a marketing email built in the designer. */
 export const stepFormat = pgEnum('step_format', ['plain', 'design']);
 export const designSource = pgEnum('design_source', ['builder', 'html']);
-export const fieldScope = pgEnum('field_scope', ['sender', 'workspace']);
+export const fieldScope = pgEnum('field_scope', ['sender', 'workspace', 'contact']);
+/** Where a workspace's contacts live: in HubSpot, or in Firstword (from spreadsheets, Quo or by hand). */
+export const contactSource = pgEnum('contact_source', ['hubspot', 'firstword']);
 export const eventType = pgEnum('event_type', ['enrolled', 'skipped', 'sent', 'failed', 'opened', 'clicked', 'replied', 'unsubscribed', 'stopped', 'completed']);
 
 // ── Tenants ─────────────────────────────────────────────────────────────────
@@ -55,6 +57,8 @@ export const tenants = pgTable('tenants', {
   features: jsonb('features').$type<Record<string, boolean>>().notNull().default({}),
   /** standard, or free (comped in Backstage). Stripe adds the rest. */
   plan: text('plan').notNull().default('standard'),
+  /** Null until chosen at setup. One source per workspace: no two-way syncing. */
+  contactSource: contactSource('contact_source'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [
@@ -114,7 +118,9 @@ export const connections = pgTable('connections', {
 export const senders = pgTable('senders', {
   id: id(),
   tenantId: tenantId(),
-  hubspotOwnerId: text('hubspot_owner_id').notNull(),
+  /** Set in HubSpot mode. In Firstword mode senders are team members (userId). */
+  hubspotOwnerId: text('hubspot_owner_id'),
+  userId: text('user_id'),
   email: text('email').notNull(),
   name: text('name'),
   mailboxConnectionId: text('mailbox_connection_id').references(() => connections.id, { onDelete: 'set null' }),
@@ -143,6 +149,33 @@ export const fieldDefinitions = pgTable('field_definitions', {
   position: integer('position').notNull().default(0),
   createdAt: createdAt(),
 }, t => [uniqueIndex('field_definitions_key_uq').on(t.tenantId, t.scope, t.key)]);
+
+/**
+ * Firstword mode: the workspace's own contact list, filled from spreadsheets, Quo or by
+ * hand. (In HubSpot mode contacts stay in HubSpot and this table is unused.)
+ * Keys in `fields` match {{contact.<key>}}; built-in ones are email, firstname, lastname, phone.
+ */
+export const contacts = pgTable('contacts', {
+  id: id(),
+  tenantId: tenantId(),
+  email: text('email'),                      // lowercased
+  phone: text('phone'),                      // E.164
+  firstName: text('first_name'),
+  lastName: text('last_name'),
+  ownerSenderId: text('owner_sender_id').references(() => senders.id, { onDelete: 'set null' }),
+  timezone: text('timezone'),
+  fields: jsonb('fields').$type<Record<string, string>>().notNull().default({}),
+  /** manual, import or quo. */
+  source: text('source').notNull().default('manual'),
+  sourceRef: text('source_ref'),
+  consentNote: text('consent_note'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  uniqueIndex('contacts_email_uq').on(t.tenantId, t.email).where(sql`email is not null`),
+  uniqueIndex('contacts_phone_uq').on(t.tenantId, t.phone).where(sql`phone is not null`),
+  index('contacts_updated_idx').on(t.tenantId, t.updatedAt),
+]);
 
 // ── Sequences ───────────────────────────────────────────────────────────────
 export const folders = pgTable('folders', {

@@ -63,7 +63,7 @@ export function Builder({ initial, hubspotConnected, fieldDefs = [] }: { initial
 
   useEffect(() => {
     if (!hubspotConnected) return;
-    Promise.all(['contact', 'deal'].map(o => fetch(`/api/hubspot/properties?object=${o}`).then(r => (r.ok ? r.json() : { properties: [] }))))
+    Promise.all(['contact', 'deal'].map(o => fetch(`/api/contact-properties?object=${o}`).then(r => (r.ok ? r.json() : { properties: [] }))))
       .then(([c, d]) => setProps({ contact: c.properties, deal: d.properties })).catch(() => {});
   }, [hubspotConnected]);
 

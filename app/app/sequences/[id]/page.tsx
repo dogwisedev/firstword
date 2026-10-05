@@ -4,6 +4,7 @@ import { getSequence, listSenders, listSequences } from '@/lib/sequences/store';
 import { getHubSpotConnection } from '@/lib/integrations/hubspot/connection';
 import { SequenceEditor } from '@/components/editor/sequence-editor';
 import { listFieldDefs } from '@/lib/fields/store';
+import { sourceOf } from '@/lib/contacts/source';
 
 export const metadata = { title: 'Sequence' };
 
@@ -20,9 +21,10 @@ export default async function SequencePage({ params }: { params: Promise<{ id: s
       initial={seq}
       senders={senders}
       folders={folders.map(f => ({ id: f.id, name: f.name }))}
-      hubspotConnected={hubspot?.status === 'active'}
+      hubspotConnected={sourceOf(ctx) === 'firstword' || hubspot?.status === 'active'}
+      mode={sourceOf(ctx) ?? 'hubspot'}
       role={role}
-      fieldDefs={fieldDefs.map(({ scope, key, label }) => ({ scope, key, label }))}
+      fieldDefs={fieldDefs.filter(d => d.scope !== 'contact').map(({ scope, key, label }) => ({ scope: scope as 'sender' | 'workspace', key, label }))}
       workspace={{ sendStartMins: ctx.settings.sendStartMins, sendEndMins: ctx.settings.sendEndMins, sendDays: ctx.settings.sendDays, timezone: ctx.settings.defaultTimezone }}
     />
   );

@@ -14,7 +14,7 @@ async function api(path: string, method: string, body?: unknown) {
   return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
 
-export function SideNav({ folders, sequences }: { folders: Folder[]; sequences: Seq[] }) {
+export function SideNav({ folders, sequences, showContacts = false }: { folders: Folder[]; sequences: Seq[]; showContacts?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -67,6 +67,7 @@ export function SideNav({ folders, sequences }: { folders: Folder[]; sequences: 
       <Link href="/app" className="side-link" aria-current={path === '/app' ? 'page' : undefined}>Home</Link>
       <Link href="/app/sequences" className="side-link" aria-current={path === '/app/sequences' || path === '/app/designs' ? 'page' : undefined}>Sequences</Link>
       <Link href="/app/activity" className="side-link" aria-current={path === '/app/activity' || path.startsWith('/app/reports') ? 'page' : undefined}>Activity</Link>
+      {showContacts && <Link href="/app/contacts" className="side-link" aria-current={path.startsWith('/app/contacts') ? 'page' : undefined}>Contacts</Link>}
       <Link href="/app/team" className="side-link" aria-current={path === '/app/team' ? 'page' : undefined}>Team</Link>
 
       <div className="side-actions">

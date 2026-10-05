@@ -8,6 +8,7 @@ import { Wordmark } from '@/components/wordmark';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { ImpersonationBanner } from '@/components/backstage';
 import { backstageHrefFor } from '@/lib/backstage/guard';
+import { sourceOf } from '@/lib/contacts/source';
 import { SettingsLink } from '@/components/section-tabs';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <SideNav
           folders={folders.map(f => ({ id: f.id, name: f.name }))}
           sequences={sequences.map(s => ({ id: s.id, name: s.name, status: s.status, folderId: s.folderId }))}
+          showContacts={sourceOf(ctx) === 'firstword'}
         />
         <div className="side-foot">
           <div className="side-foot-row">

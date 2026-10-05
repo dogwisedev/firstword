@@ -6,6 +6,7 @@ import { GOOGLE_STATE_COOKIE, GOOGLE_STATE_COOKIE_PATH } from '@/lib/integration
 import { readState } from '@/lib/integrations/hubspot/oauth';
 import { connectGmail, GmailConnectError } from '@/lib/integrations/google/connection';
 import { audit } from '@/lib/core/audit';
+import { ensureMemberSender, sourceOf } from '@/lib/contacts/source';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
   const code = p.get('code');
   if (!code) return done('gmail_error=failed');
   try {
+    if (sourceOf(ctx) === 'firstword') await ensureMemberSender(ctx.tenantId, user);
     const r = await connectGmail({ tenantId: ctx.tenantId, userId: user.id, code });
     await audit(ctx.tenantId, user.id, 'gmail.connected', r.email);
     return done(`gmail=connected${r.linkedSender ? '' : '&unlinked=1'}`);

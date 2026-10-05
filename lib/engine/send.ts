@@ -11,6 +11,7 @@ import { sign } from '../core/crypto';
 import { ceilings, clamp, perRun, warmupCap } from '../core/limits';
 import { zonedMidnight } from '../core/time';
 import { readRecords, logEmail } from '../integrations/hubspot/records';
+import { contactsForSending, defaultSenderId, sourceOf } from '../contacts/source';
 import { sendViaGmail, GmailNotConnectedError, GmailSendError } from '../integrations/google/connection';
 import { fillFields, fieldsUsed, textToHtml, trackLinks, addBeforeBodyEnd, marketingFooter, openPixel, type Values } from './render';
 import { hubspotTimezone, nextSendTime } from './schedule';
@@ -47,10 +48,11 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
 
   const templates = steps.flatMap(s => versionsOf(s).flatMap(v => [v.subject ?? '', v.body, v.designId ? designs.get(v.designId)?.html ?? '' : '']));
   const used = fieldsUsed(templates);
-  const contacts = await readRecords(ctx.tenantId, 'contacts', due.map(d => d.e.contactId),
-    ['email', 'firstname', 'lastname', 'phone', 'mobilephone', 'hubspot_owner_id', 'hs_timezone', 'hs_email_optout', ...used.contact]);
+  const hubspotMode = sourceOf(ctx) !== 'firstword';
+  const contacts = await contactsForSending(ctx, due.map(d => d.e.contactId), used.contact);
   const dealIds = due.map(d => d.e.dealId).filter((x): x is string => !!x);
-  const deals = dealIds.length ? await readRecords(ctx.tenantId, 'deals', dealIds, ['hubspot_owner_id', 'dealname', ...used.deal]) : new Map();
+  const deals = hubspotMode && dealIds.length ? await readRecords(ctx.tenantId, 'deals', dealIds, ['hubspot_owner_id', 'dealname', ...used.deal]) : new Map();
+  const fallbackSender = hubspotMode ? null : await defaultSenderId(ctx.tenantId);
   const emails = [...contacts.values()].map(c => c.email?.toLowerCase()).filter((x): x is string => !!x);
   const suppressed = new Set((emails.length ? await db().select({ a: SU.address }).from(SU)
     .where(and(eq(SU.tenantId, ctx.tenantId), eq(SU.channel, 'email'), inArray(SU.address, emails))) : []).map(r => r.a));
@@ -84,10 +86,10 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
       const step = stepsOf(c.id)[e.currentStep - 1];
       if (!step) { await end(e, 'completed', 'Finished every step'); continue; }
       const contact = contacts.get(e.contactId);
-      if (!contact) { await end(e, 'stopped', 'Contact no longer exists in HubSpot'); continue; }
+      if (!contact) { await end(e, 'stopped', hubspotMode ? 'Contact no longer exists in HubSpot' : 'Contact was deleted'); continue; }
       const deal = e.dealId ? deals.get(e.dealId) ?? null : null;
 
-      const tz = hubspotTimezone(contact.hs_timezone) ?? ctx.settings.defaultTimezone;
+      const tz = contact.timezone ?? ctx.settings.defaultTimezone;
       const when = nextSendTime(now, tz, { start: c.sendStartMins ?? ctx.settings.sendStartMins, end: c.sendEndMins ?? ctx.settings.sendEndMins, days: c.sendDays ?? ctx.settings.sendDays });
       if (when > now) { await wait(e, when, null); continue; }
 
@@ -95,11 +97,14 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
 
       const email = contact.email?.trim().toLowerCase();
       if (!email) { await end(e, 'stopped', 'Contact has no email address'); continue; }
-      if (contact.hs_email_optout === 'true' || suppressed.has(email)) { await end(e, 'stopped', 'Contact unsubscribed'); continue; }
+      if (contact.optedOut || suppressed.has(email)) { await end(e, 'stopped', 'Contact unsubscribed'); continue; }
 
-      const ownerId = c.senderRule === 'contact_owner' ? contact.hubspot_owner_id : c.senderRule === 'deal_owner' ? (deal?.hubspot_owner_id ?? contact.hubspot_owner_id) : null;
-      const sender = c.senderRule === 'fixed' ? senders.find(s => s.id === c.fixedSenderId) : senders.find(s => s.hubspotOwnerId === ownerId);
-      if (!sender) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), ownerId ? `HubSpot owner ${ownerId} isn't a Firstword sender` : 'The contact has no owner in HubSpot', true); continue; }
+      // HubSpot mode: the deal or contact owner in HubSpot. Firstword mode: the contact's owner, or the workspace owner.
+      const ownerId = c.senderRule === 'contact_owner' ? contact.ownerHubspotId : c.senderRule === 'deal_owner' ? (deal?.hubspot_owner_id ?? contact.ownerHubspotId) : null;
+      const sender = c.senderRule === 'fixed' ? senders.find(s => s.id === c.fixedSenderId)
+        : hubspotMode ? senders.find(s => s.hubspotOwnerId === ownerId)
+        : senders.find(s => s.id === (contact.ownerSenderId ?? fallbackSender));
+      if (!sender) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), !hubspotMode ? 'No sender: give the contact an owner, or connect the owner’s Gmail' : ownerId ? `HubSpot owner ${ownerId} isn't a Firstword sender` : 'The contact has no owner in HubSpot', true); continue; }
       const box = sender.mailboxConnectionId ? mailboxes.get(sender.mailboxConnectionId) : undefined;
       if (!box || box.status !== 'active') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to connect Gmail`, true); continue; }
 
@@ -113,7 +118,7 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
       const already = await db().select({ id: M.id }).from(M).where(and(eq(M.enrollmentId, e.id), eq(M.stepId, step.id), gte(M.sentAt, e.enrolledAt), eq(M.status, 'sent'))).limit(1);
       if (already.length) { await advance(e, c); continue; }
 
-      await sendStep(ctx, { e, c, step, contact, deal, sender, box, email, now, designs, sum, advance, end, wait });
+      await sendStep(ctx, { e, c, step, contact: contact.props, deal, logToHubSpot: hubspotMode, sender, box, email, now, designs, sum, advance, end, wait });
       thisRun.set(sender.id, (thisRun.get(sender.id) ?? 0) + 1);
       campaignToday.set(c.id, (campaignToday.get(c.id) ?? 0) + 1);
     } catch (err) {
@@ -125,7 +130,7 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
 }
 
 async function sendStep(ctx: TenantContext, a: {
-  e: Enr; c: Camp; step: Step; contact: Record<string, string | null>; deal: Record<string, string | null> | null;
+  e: Enr; c: Camp; step: Step; contact: Record<string, string | null>; deal: Record<string, string | null> | null; logToHubSpot: boolean;
   sender: typeof SE.$inferSelect; box: typeof CO.$inferSelect; email: string; now: Date; designs: Map<string, typeof DE.$inferSelect>; sum: SendSummary;
   advance: (e: Enr, c: Camp) => Promise<void>; end: (e: Enr, s: 'completed' | 'stopped' | 'failed', r: string) => Promise<void>; wait: (e: Enr, until: Date, r: string | null, attempt?: boolean) => Promise<void>;
 }) {
@@ -167,7 +172,7 @@ async function sendStep(ctx: TenantContext, a: {
       detail: `${versionsOf(step).length > 1 ? `Version ${version.key}: ` : ''}${subject} → ${email}` });
     sum.sent++;
     await a.advance(e, c);
-    try {
+    if (a.logToHubSpot) try {
       await logEmail(ctx.tenantId, { contactId: e.contactId, dealId: e.dealId, ownerId: sender.hubspotOwnerId, subject, html, text,
         from: { email: box.externalAccountId, name: sender.name }, to: email, sentAt: now });
     } catch (err) { console.warn('[engine] timeline log failed', (err as Error).message.slice(0, 200)); }
