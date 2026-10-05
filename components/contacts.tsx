@@ -52,14 +52,15 @@ export function ContactsView({ contacts, total, q, page, senders, sequences, can
   return (
     <main className="page page-wide">
       <header className="page-head">
-        <div><h1>Contacts</h1><p>{total.toLocaleString()} {total === 1 ? 'contact' : 'contacts'}. Add people by hand here; spreadsheet import comes next.</p></div>
-        <div className="row-inline"><button type="button" className="btn btn-primary btn-auto" onClick={() => { setAdding(true); setEditing(null); }}>+ Add contact</button></div>
+        <div><h1>Contacts</h1><p>{total.toLocaleString()} {total === 1 ? 'contact' : 'contacts'}. Import a spreadsheet, or add people by hand.</p></div>
+        <div className="row-inline"><a className="btn btn-primary btn-auto" href="/app/contacts/import">Import spreadsheet</a>
+          <button type="button" className="btn btn-secondary btn-auto" onClick={() => { setAdding(true); setEditing(null); }}>+ Add contact</button></div>
       </header>
       {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
       {adding && <section className="card"><h2>Add a contact</h2>{form()}</section>}
       <form className="row-inline" method="get"><input className="input input-sm" name="q" defaultValue={q} placeholder="Search name, email or phone" aria-label="Search contacts" style={{ maxWidth: '22rem', width: '100%' }} />
         <button className="btn btn-secondary btn-sm btn-auto">Search</button></form>
-      {contacts.length === 0 ? <div className="empty"><h2>{q ? 'No matches' : 'No contacts yet'}</h2><p>{q ? 'Try another name, email or phone.' : 'Add someone by hand to try a sequence.'}</p></div> : (
+      {contacts.length === 0 ? <div className="empty"><h2>{q ? 'No matches' : 'No contacts yet'}</h2><p>{q ? 'Try another name, email or phone.' : 'Import a spreadsheet to get started.'}</p></div> : (
         <div className="table-wrap"><table className="table">
           <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Owner</th><th>Added</th><th /></tr></thead>
           <tbody>{contacts.flatMap(c => [
