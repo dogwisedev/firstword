@@ -38,3 +38,13 @@ export async function backstage(key: string): Promise<Admin | 'stale'> {
   if (Date.now() - new Date(s.session.createdAt).getTime() > MAX_SESSION_AGE_MS) return 'stale';
   return { id: s.user.id, email: s.user.email, name: s.user.name };
 }
+
+/**
+ * The Backstage address, for admins only (shown as a shield in the sidebar), so nobody
+ * has to type or paste the key. Everyone else gets null and sees nothing.
+ */
+export function backstageHrefFor(u: { email: string; emailVerified: boolean }): string | null {
+  const key = process.env.BACKSTAGE_KEY ?? '';
+  if (key.length < 20 || !u.emailVerified || !admins().includes(u.email.toLowerCase())) return null;
+  return `/backstage/${key}`;
+}

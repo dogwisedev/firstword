@@ -7,10 +7,12 @@ import { SideNav } from '@/components/side-nav';
 import { Wordmark } from '@/components/wordmark';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { ImpersonationBanner } from '@/components/backstage';
+import { backstageHrefFor } from '@/lib/backstage/guard';
 import { SettingsLink } from '@/components/section-tabs';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user, session, ctx } = await requireWorkspace();
+  const backstage = (session as { impersonatedBy?: string | null }).impersonatedBy ? null : backstageHrefFor(user);
   const { folders, sequences } = await listSequences(ctx.tenantId);
   return (
     <div className="shell">
@@ -26,7 +28,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="side-foot">
           <div className="side-foot-row">
             <ThemeSwitch />
-            <SettingsLink />
+            <span className="row-inline" style={{ gap: '0.375rem' }}>
+              {backstage && <Link href={backstage} className="cog" aria-label="Backstage" title="Backstage (only you can see this)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              </Link>}
+              <SettingsLink />
+            </span>
           </div>
           <div className="side-foot-row">
             <span className="who" title={user.email}>{user.email}</span>
