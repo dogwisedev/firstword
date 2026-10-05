@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { withWorkspace } from '@/lib/auth/session';
 import { fail, json, originCheck, readBody } from '@/lib/core/api';
+import { designIsLive } from '@/lib/designs/live';
 import { deleteDesign, DesignConflictError, DesignInUseError, getDesign, MAX_HTML_BYTES, MAX_PROJECT_BYTES, saveDesign } from '@/lib/designs/store';
 
 type P = { params: Promise<{ id: string }> };
@@ -10,7 +11,7 @@ export const GET = withWorkspace(async ({ ctx }, _req, { params }: P) => {
   return d ? json(d) : fail(404, 'not_found');
 });
 
-export const PUT = withWorkspace(async ({ ctx }, req, { params }: P) => {
+export const PUT = withWorkspace(async ({ role, ctx }, req, { params }: P) => {
   const bad = originCheck(req); if (bad) return bad;
   const body = await readBody(req, z.object({
     version: z.number().int().min(1),
@@ -20,6 +21,8 @@ export const PUT = withWorkspace(async ({ ctx }, req, { params }: P) => {
   }));
   if (body instanceof Response) return body;
   if (!(await getDesign(ctx.tenantId, (await params).id))) return fail(404, 'not_found');
+  if (role === 'member' && await designIsLive(ctx.tenantId, (await params).id))
+    return fail(403, 'forbidden', { problems: ['This design is in a sequence that’s on, so only owners and admins can change it. Duplicate it to work on a copy.'] });
   if (body.project && JSON.stringify(body.project).length > MAX_PROJECT_BYTES) return fail(400, 'invalid', { problems: ['The design is too large to save. Remove embedded images and link to them instead.'] });
   try {
     const version = await saveDesign(ctx.tenantId, (await params).id, body);

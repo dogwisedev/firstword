@@ -39,6 +39,7 @@ Run one workspace's engine by hand: `curl -X POST -H "Authorization: Bearer $CRO
 ## Rules
 
 - A workspace is a Better Auth organization, and its id is the tenant id.
+- Roles: owner (one), admin, member. Members build drafts and send from their own Gmail; owners and admins turn sequences on and manage connections, settings and people.
 - Pages call `requireWorkspace()`; API routes wrap handlers in `withWorkspace()`.
 - Every customer table has `tenant_id`; every Redis key goes through `tenantKey()`.
 - Customer configuration comes from the database via `ctx`, never from `process.env`.

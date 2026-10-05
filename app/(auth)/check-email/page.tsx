@@ -15,7 +15,7 @@ export default async function CheckEmailPage({ searchParams }: { searchParams: P
           We sent a link to {email ? <strong>{email}</strong> : 'your inbox'}. Open it to finish setting up your account.
         </p>
       </header>
-      <ResendVerification email={email} />
+      <ResendVerification email={email} callbackURL={sp.invite ? `/invite/${sp.invite}` : undefined} />
       <p className="auth-foot">Wrong address? <Link href="/signup">Sign up again</Link></p>
     </div>
   );

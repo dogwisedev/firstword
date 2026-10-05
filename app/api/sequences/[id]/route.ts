@@ -13,7 +13,7 @@ export const GET = withWorkspace(async ({ ctx }, _req, { params }: P) => {
   return s ? json(s) : fail(404, 'not_found');
 });
 
-export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
+export const PUT = withWorkspace(async ({ user, role, ctx }, req, { params }: P) => {
   const bad = originCheck(req); if (bad) return bad;
   const { id } = await params;
   const body = await readBody(req, sequenceInput);
@@ -21,6 +21,9 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
 
   const current = await getSequence(ctx.tenantId, id);
   if (!current) return fail(404, 'not_found');
+  // Turning on is when real messages start going out, so it's for owners and admins.
+  if (role === 'member' && current.status !== 'draft') return fail(403, 'forbidden', { problems: ['Only owners and admins can change a sequence that’s on, paused or archived.'] });
+  if (role === 'member' && body.status !== 'draft') return fail(403, 'forbidden', { problems: ['Only owners and admins can turn sequences on. Ask one to review it and switch it on.'] });
   if (!(await folderBelongs(ctx.tenantId, body.folderId))) return fail(400, 'invalid', { problems: ['That folder no longer exists.'] });
   if (!(await senderBelongs(ctx.tenantId, body.fixedSenderId))) return fail(400, 'invalid', { problems: ['That sender no longer exists.'] });
   // Steps and triggers must already belong to this sequence (or be new, without an id).
@@ -46,9 +49,13 @@ export const PUT = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
   }
 });
 
-export const DELETE = withWorkspace(async ({ user, ctx }, req, { params }: P) => {
+export const DELETE = withWorkspace(async ({ user, role, ctx }, req, { params }: P) => {
   const bad = originCheck(req); if (bad) return bad;
   const { id } = await params;
+  if (role === 'member') {
+    const s = await getSequence(ctx.tenantId, id);
+    if (s && s.status !== 'draft') return fail(403, 'forbidden', { problems: ['Only owners and admins can delete a sequence that has been turned on.'] });
+  }
   const r = await deleteSequence(ctx.tenantId, id);
   if (r === 'not_found') return fail(404, 'not_found');
   await audit(ctx.tenantId, user.id, `sequence.${r.result}`, id, { stopped: r.stopped });

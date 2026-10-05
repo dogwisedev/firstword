@@ -452,3 +452,4 @@ a:hover { color: var(--go-hover); }
 .profile-form .input { width: 100%; }
 .card > .btn-quiet { justify-self: start; }
 .field-row .hint, .table .hint { color: var(--muted); font-size: 0.875rem; }
+.hint { color: var(--muted); }

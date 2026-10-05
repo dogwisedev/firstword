@@ -35,11 +35,13 @@ const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); retur
 const STATUS = { draft: 'Draft', active: 'On', paused: 'Paused', archived: 'Archived' } as const;
 type Tab = 'steps' | 'triggers' | 'contacts' | 'settings';
 
-export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace, fieldDefs }: {
+export function SequenceEditor({ initial, senders, folders, hubspotConnected, workspace, fieldDefs, role }: {
   initial: ServerSeq; senders: Sender[]; folders: { id: string; name: string }[]; hubspotConnected: boolean;
   workspace: { sendStartMins: number; sendEndMins: number; sendDays: string[]; timezone: string };
   fieldDefs: { scope: 'sender' | 'workspace'; key: string; label: string }[];
+  role: 'owner' | 'admin' | 'member';
 }) {
+  const member = role === 'member';
   const known = useMemo(() => knownFields(fieldDefs), [fieldDefs]);
   const custom = useMemo(() => ({ senderFields: fieldDefs.filter(d => d.scope === 'sender'), workspaceFields: fieldDefs.filter(d => d.scope === 'workspace') }), [fieldDefs]);
   const router = useRouter();
@@ -131,13 +133,14 @@ export function SequenceEditor({ initial, senders, folders, hubspotConnected, wo
           {dirty && <span className="hint">Unsaved changes</span>}
         </div>
         <div className="editor-actions">
-          {state.status === 'active'
+          {member ? (state.status === 'draft' && <span className="hint">An owner or admin turns this on</span>) : state.status === 'active'
             ? <button type="button" className="btn btn-secondary btn-auto" disabled={busy} onClick={pause}>Pause</button>
             : state.status !== 'archived' && <button type="button" className="btn btn-secondary btn-auto" disabled={busy} onClick={() => save('active')}>Turn on</button>}
-          <button type="button" className="btn btn-primary btn-auto" disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn btn-primary btn-auto" disabled={busy || !dirty || (member && initial.status !== 'draft')} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </header>
 
+      {member && initial.status !== 'draft' && <p className="notice notice-info" role="status">This sequence has been turned on, so only owners and admins can change it. You can still see its contacts and results.</p>}
       {conflict && <div className="notice notice-error" role="alert">
         Someone else saved this sequence after you opened it. Reload to see their version; your unsaved edits here will be lost.
         {' '}<button type="button" className="btn btn-quiet" onClick={() => location.reload()}>Reload</button>

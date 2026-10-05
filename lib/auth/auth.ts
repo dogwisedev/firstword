@@ -11,7 +11,7 @@ import { db } from '../core/db';
 import * as authSchema from '../../db/auth-schema';
 import { createTenantForWorkspace, firstWorkspaceFor } from './workspaces';
 import { sendEmail } from '../email/send';
-import { verifyEmail, resetPassword } from '../email/templates';
+import { verifyEmail, resetPassword, invite } from '../email/templates';
 
 const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
   ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, prompt: 'select_account' as const } }
@@ -81,6 +81,14 @@ export const auth = betterAuth({
 
   plugins: [
     organization({
+      invitationExpiresIn: 7 * 24 * 60 * 60,
+      cancelPendingInvitationsOnReInvite: true,
+      // Admins can see pending invites, so accepting also requires a verified email.
+      requireEmailVerificationOnInvitation: true,
+      sendInvitationEmail: async data => {
+        const url = `${(process.env.APP_URL ?? '').replace(/\/+$/, '')}/invite/${data.id}`;
+        sendEmail(invite(data.email, { inviter: data.inviter.user.name || data.inviter.user.email, workspace: data.organization.name, url, role: data.role }));
+      },
       organizationHooks: {
         afterCreateOrganization: async ({ organization }) => {
           await createTenantForWorkspace(organization);

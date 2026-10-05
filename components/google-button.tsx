@@ -2,13 +2,13 @@
 import { useState } from 'react';
 import { authClient } from '@/lib/auth/client';
 
-export function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
+export function GoogleButton({ label = 'Continue with Google', callbackURL }: { label?: string; callbackURL?: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <button type="button" className="btn btn-secondary" disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await authClient.signIn.social({ provider: 'google', callbackURL: '/app', newUserCallbackURL: '/onboarding' });
+        await authClient.signIn.social({ provider: 'google', callbackURL: callbackURL ?? '/app', newUserCallbackURL: callbackURL ?? '/onboarding' });
         setBusy(false);
       }}>
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">

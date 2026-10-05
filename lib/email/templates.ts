@@ -22,6 +22,15 @@ export function verifyEmail(to: string, url: string): Email {
   };
 }
 
+export function invite(to: string, o: { inviter: string; workspace: string; url: string; role: string }): Email {
+  const lines = [`${o.inviter} invited you to join ${o.workspace} on Firstword as ${o.role === 'admin' ? 'an admin' : 'a team member'}.`, 'The invitation expires in 7 days.'];
+  return {
+    to, subject: `${o.inviter} invited you to ${o.workspace} on Firstword`,
+    text: `${lines.join('\n\n')}\n\n${o.url}\n\nIf you weren't expecting this, ignore this email.`,
+    html: layout([...lines, "If you weren't expecting this, ignore this email."], { label: 'Accept invitation', url: o.url }),
+  };
+}
+
 export function resetPassword(to: string, url: string): Email {
   const lines = ['Someone asked to reset the password for your Firstword account.', 'The link expires in 1 hour.'];
   return {

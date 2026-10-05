@@ -28,26 +28,27 @@ function ErrorNotice({ error }: { error: string | null }) {
   return error ? <p className="notice notice-error" role="alert">{error}</p> : null;
 }
 
-export function SignupForm({ google }: { google: boolean }) {
+export function SignupForm({ google, invite, email: presetEmail }: { google: boolean; invite?: string; email?: string }) {
+  const after = invite ? `/invite/${invite}` : '/onboarding';
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const submit = run(async d => {
     const email = val(d, 'email');
     const password = String(d.get('password') ?? '');
     if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`);
-    const { error } = await authClient.signUp.email({ name: val(d, 'name'), email, password, callbackURL: '/onboarding' });
+    const { error } = await authClient.signUp.email({ name: val(d, 'name'), email, password, callbackURL: after });
     if (error) throw new Error(error.message || 'Could not create the account. Try again.');
-    router.push(`/check-email?email=${encodeURIComponent(email)}`);
+    router.push(`/check-email?email=${encodeURIComponent(email)}${invite ? `&invite=${invite}` : ''}`);
   });
 
   return (
     <div className="stack">
-      {google && <><GoogleButton label="Sign up with Google" /><div className="or">or</div></>}
+      {google && <><GoogleButton label="Sign up with Google" callbackURL={invite ? after : undefined} /><div className="or">or</div></>}
       <form className="stack" onSubmit={submit} noValidate={false}>
         <div className="field"><label htmlFor="name">Your name</label>
           <input className="input" id="name" name="name" autoComplete="name" required maxLength={100} /></div>
         <div className="field"><label htmlFor="email">Work email</label>
-          <input className="input" id="email" name="email" type="email" autoComplete="email" required /></div>
+          <input className="input" id="email" name="email" type="email" autoComplete="email" required defaultValue={presetEmail} /></div>
         <div className="field"><label htmlFor="password">Password</label>
           <input className="input" id="password" name="password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} />
           <span className="hint">At least {MIN_PASSWORD} characters.</span></div>
@@ -59,7 +60,7 @@ export function SignupForm({ google }: { google: boolean }) {
   );
 }
 
-export function LoginForm({ google, notice }: { google: boolean; notice?: string }) {
+export function LoginForm({ google, notice, invite, email: presetEmail }: { google: boolean; notice?: string; invite?: string; email?: string }) {
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const submit = run(async d => {
@@ -71,17 +72,17 @@ export function LoginForm({ google, notice }: { google: boolean; notice?: string
     }
     if (error?.status === 429) throw new Error('Too many attempts. Wait a minute, then try again.');
     if (error) throw new Error('That email and password don’t match. Check them, or reset your password.');
-    router.push('/app');
+    router.push(invite ? `/invite/${invite}` : '/app');
     router.refresh();
   });
 
   return (
     <div className="stack">
       {notice && <p className="notice notice-info" role="status">{notice}</p>}
-      {google && <><GoogleButton /><div className="or">or</div></>}
+      {google && <><GoogleButton callbackURL={invite ? `/invite/${invite}` : undefined} /><div className="or">or</div></>}
       <form className="stack" onSubmit={submit}>
         <div className="field"><label htmlFor="email">Email</label>
-          <input className="input" id="email" name="email" type="email" autoComplete="email" required /></div>
+          <input className="input" id="email" name="email" type="email" autoComplete="email" required defaultValue={presetEmail} /></div>
         <div className="field"><label htmlFor="password">Password</label>
           <input className="input" id="password" name="password" type="password" autoComplete="current-password" required /></div>
         <ErrorNotice error={error} />
@@ -92,7 +93,7 @@ export function LoginForm({ google, notice }: { google: boolean; notice?: string
   );
 }
 
-export function ResendVerification({ email }: { email: string }) {
+export function ResendVerification({ email, callbackURL = '/onboarding' }: { email: string; callbackURL?: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle');
   if (!email) return null;
   return (
@@ -102,7 +103,7 @@ export function ResendVerification({ email }: { email: string }) {
       <button type="button" className="btn btn-secondary" disabled={state === 'busy'}
         onClick={async () => {
           setState('busy');
-          const { error } = await authClient.sendVerificationEmail({ email, callbackURL: '/onboarding' });
+          const { error } = await authClient.sendVerificationEmail({ email, callbackURL });
           setState(error ? 'error' : 'sent');
         }}>
         Send the link again
