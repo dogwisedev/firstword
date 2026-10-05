@@ -477,11 +477,16 @@ details.help[open] summary { margin-bottom: 0.25rem; }
 
 /* ── Backstage ─────────────────────────────────────────────────────────── */
 .bs { min-height: 100dvh; }
-.bs-bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.75rem clamp(1rem, 3vw, 2rem); background: var(--ink); color: var(--paper); }
-.bs-bar .hint, .bs-bar .btn-quiet { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+/* A fixed dark bar in both themes, so Backstage never looks like the customer app. */
+.bs-bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.75rem clamp(1rem, 3vw, 2rem); background: #10161C; color: #E4E9ED; border-bottom: 2px solid var(--warn); }
+.bs-bar .hint, .bs-bar .btn-quiet { color: #97A4B0; }
+.bs-bar .btn-quiet:hover { color: #FFFFFF; }
+.bs-bar .input { background: #1C242C; color: #E4E9ED; border-color: #2D3842; }
+.bs-bar .input::placeholder { color: #7D8A96; }
 .bs-title { font: 760 1.125rem/1 var(--font-display); color: var(--warn); text-decoration: none; letter-spacing: -0.02em; }
 .bs-nav { display: flex; gap: 1rem; }
-.bs-nav a { color: var(--paper); text-decoration: none; font-weight: 700; }
+.bs-nav a { color: #E4E9ED; text-decoration: none; font-weight: 700; }
+.bs-nav a:hover { color: var(--warn); }
 .bs-search { flex: 1 1 16rem; }
 .bs-search .input { width: 100%; max-width: 26rem; }
 .bs-cols { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }

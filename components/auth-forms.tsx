@@ -60,7 +60,8 @@ export function SignupForm({ google, invite, email: presetEmail }: { google: boo
   );
 }
 
-export function LoginForm({ google, notice, invite, email: presetEmail }: { google: boolean; notice?: string; invite?: string; email?: string }) {
+export function LoginForm({ google, notice, invite, email: presetEmail, next }: { google: boolean; notice?: string; invite?: string; email?: string; next?: string }) {
+  const after = invite ? `/invite/${invite}` : next ?? '/app';
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const submit = run(async d => {
@@ -72,14 +73,14 @@ export function LoginForm({ google, notice, invite, email: presetEmail }: { goog
     }
     if (error?.status === 429) throw new Error('Too many attempts. Wait a minute, then try again.');
     if (error) throw new Error('That email and password don’t match. Check them, or reset your password.');
-    router.push(invite ? `/invite/${invite}` : '/app');
+    router.push(after);
     router.refresh();
   });
 
   return (
     <div className="stack">
       {notice && <p className="notice notice-info" role="status">{notice}</p>}
-      {google && <><GoogleButton callbackURL={invite ? `/invite/${invite}` : undefined} /><div className="or">or</div></>}
+      {google && <><GoogleButton callbackURL={invite || next ? after : undefined} /><div className="or">or</div></>}
       <form className="stack" onSubmit={submit}>
         <div className="field"><label htmlFor="email">Email</label>
           <input className="input" id="email" name="email" type="email" autoComplete="email" required defaultValue={presetEmail} /></div>

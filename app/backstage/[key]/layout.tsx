@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { backstage } from '@/lib/backstage/guard';
+import { FreshLogin } from '@/components/backstage';
 
 export const metadata = { title: 'Backstage', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -10,8 +11,8 @@ export default async function BackstageLayout({ children, params }: { children: 
   const who = await backstage(key);
   const base = `/backstage/${key}`;
   if (who === 'stale') return (
-    <main className="page"><header><h1>Log in again</h1><p>For safety, Backstage needs a login from the last 12 hours.</p></header>
-      <p><Link className="btn btn-primary btn-auto" href="/login">Log in</Link></p></main>
+    <main className="page"><header><h1>Log in again</h1><p>For safety, Backstage needs a login from the last 12 hours. You’ll come straight back here.</p></header>
+      <p><FreshLogin next={base} /></p></main>
   );
   return (
     <div className="bs">

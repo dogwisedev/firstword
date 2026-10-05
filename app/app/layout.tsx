@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <div className="side-foot-row">
             <ThemeSwitch />
             <span className="row-inline" style={{ gap: '0.375rem' }}>
-              {backstage && <Link href={backstage} className="cog" aria-label="Backstage" title="Backstage (only you can see this)">
+              {backstage && <Link href={backstage} prefetch={false} className="cog" aria-label="Backstage" title="Backstage (only you can see this)">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
               </Link>}
               <SettingsLink />

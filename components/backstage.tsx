@@ -55,6 +55,18 @@ export function AddNote({ base, tenantId }: { base: string; tenantId: string }) 
   );
 }
 
+/** Logs out, then sends you to log in and come back to `next`: a genuinely fresh login. */
+export function FreshLogin({ next }: { next: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className="btn btn-primary btn-auto" disabled={busy} onClick={async () => {
+      setBusy(true);
+      await authClient.signOut();
+      location.href = `/login?next=${encodeURIComponent(next)}`;
+    }}>{busy ? 'Logging out…' : 'Log in again'}</button>
+  );
+}
+
 /** Shown across the app while a platform admin is logged in as a customer. */
 export function ImpersonationBanner({ email }: { email: string }) {
   return (
