@@ -1,20 +1,21 @@
 'use client';
 // The interactive demos. Nothing moves until the visitor clicks.
 import { useEffect, useState } from 'react';
-import { CURRENCIES, PLANS, type Currency } from '@/lib/marketing/pricing';
+import { CURRENCIES, FEATURES, PLANS, type Currency } from '@/lib/marketing/pricing';
 
 // ── AI prompt -> HTML -> paste -> polished email ─────────────────────────────
-const PROMPT = 'Write a spring offer email for my plumbing company: 15% off water heater tune-ups, friendly, with a big button to book.';
-const HTML = `<table width="600" style="font-family:Georgia">
-  <tr><td style="background:#1F4E5F;color:#fff;
-      padding:40px;text-align:center">
-    <h1>Spring tune-up season</h1>
-    <p>15% off water heater service</p>
+const PROMPT = 'Write a spring email for Atlas Build & Design, our design-and-build firm: free design consultations this season. Premium but warm, with one clear button to book.';
+const HTML = `<table width="600" cellpadding="0" style="background:#F3EDE3">
+  <tr><td style="background:#14263A;padding:48px 40px">
+    <p style="color:#C9A86A;letter-spacing:4px">ATLAS</p>
+    <h1 style="font-family:Georgia;color:#fff">
+      Plan the home you’ve been picturing</h1>
   </td></tr>
-  <tr><td style="padding:32px">
+  <tr><td style="padding:36px 40px">
     <p>Hi {{contact.firstname | there}},</p>
     <a href="{{sender.booking_link}}"
-       style="background:#E8A33D">Book my tune-up</a>
+       style="background:#14263A;color:#fff">
+      Book a design consultation</a>
   …`;
 const STEPS = ['Ask your AI', 'Paste the HTML', 'Send it, personalised'] as const;
 
@@ -52,7 +53,7 @@ export function EmailDemo() {
               <ul className="ed-checks">
                 <li>Scripts and tracking pixels removed</li>
                 <li>Fields kept: <code>{'{{contact.firstname}}'}</code>, <code>{'{{sender.booking_link}}'}</code></li>
-                <li>Spam check: 96 out of 100</li>
+                <li>Spam check: 97 out of 100</li>
               </ul>
               <button type="button" className="btn btn-primary btn-auto" onClick={() => setStep(2)}>Import</button>
             </div>
@@ -61,16 +62,31 @@ export function EmailDemo() {
         {step === 2 && (
           <div className="ed-inbox">
             <div className="ed-mail">
-              <div className="ed-mail-head"><strong>Harbor Plumbing</strong><span>Spring tune-up season: 15% off</span></div>
-              <div className="ed-hero"><h4>Spring tune-up season</h4><p>15% off water heater service</p></div>
-              <div className="ed-body">
-                <p>Hi <mark>Dana</mark>,</p>
-                <p>Hard water and a long winter take it out of a water heater. Book a tune-up before April 30 and we’ll take 15% off.</p>
-                <span className="ed-button">Book my tune-up</span>
-                <p className="ed-foot">Harbor Plumbing, 12 Harbor St, Austin TX. <u>Unsubscribe</u></p>
+              <div className="ed-mail-head"><strong>Sam at Atlas Build &amp; Design</strong><span>Plan the home you’ve been picturing</span></div>
+              <div className="em">
+                <div className="em-hero">
+                  <span className="em-logo">ATLAS</span>
+                  <svg className="em-art" viewBox="0 0 320 120" aria-hidden="true">
+                    <g fill="none" stroke="#C9A86A" strokeWidth="1.4">
+                      <path d="M20 118V58l60-40 60 40v60" /><path d="M50 118V74h60v44" /><path d="M80 18v-8" />
+                      <path d="M160 118V46a40 40 0 0 1 80 0v72" /><path d="M176 118V52a24 24 0 0 1 48 0v66" />
+                      <path d="M262 118V30h40v88" /><path d="M262 54h40M262 78h40M282 30v88" /><path d="M0 118h320" />
+                    </g>
+                  </svg>
+                  <h4>Plan the home you’ve been picturing</h4>
+                  <p>Free design consultations, this spring only</p>
+                </div>
+                <div className="em-body">
+                  <p>Hi <mark>Dana</mark>,</p>
+                  <p>Whether it’s a kitchen that finally works or a whole floor reimagined, it starts with an hour at your kitchen table. Our designer and lead builder come together, so the plan is beautiful and buildable from day one.</p>
+                  <div className="em-steps"><div><strong>Visit</strong><span>We see the space and listen</span></div><div><strong>Design</strong><span>Drawings and a fixed quote</span></div><div><strong>Build</strong><span>One team, start to finish</span></div></div>
+                  <span className="em-button">Book a design consultation</span>
+                  <blockquote>“They treated our 1920s bungalow like it was their own home.”<cite>The Reyes family</cite></blockquote>
+                </div>
+                <div className="em-foot">Atlas Build &amp; Design, 401 Congress Ave, Austin TX. <u>Unsubscribe</u></div>
               </div>
             </div>
-            <p className="ed-note">Sent from Sam’s own Gmail. Dana’s name filled in, the footer and unsubscribe link added for you, and every click tracked.</p>
+            <p className="ed-note">Sent from Sam’s own inbox. Dana’s name filled in, the footer and unsubscribe link added for you, and every click tracked.</p>
           </div>
         )}
       </div>
@@ -134,11 +150,19 @@ export function Pricing({ initial, signupUrl }: { initial: Currency; signupUrl: 
             <p className="pr-price"><span className="pr-amount">{sym}{(yearly ? p.yearly : p.monthly)[cur]}</span><span className="pr-per">per month{yearly ? ', billed yearly' : ''}</span></p>
             <p className="pr-senders"><strong>{p.senders}</strong>{p.extraSender && <>, then {sym}{p.extraSender[cur]} per extra sender</>}</p>
             <a className={`btn ${p.featured ? 'btn-primary' : 'btn-secondary'}`} href={`${signupUrl}?plan=${p.id}`}>Start 14-day trial</a>
-            <ul>{p.features.map(f => <li key={f}>{f}</li>)}</ul>
+            <p className="pr-help">{p.help}</p>
+            {p.note ? (
+              <div className="pr-same">
+                <strong>Every feature in Business. Yes, all of them.</strong>
+                <p>{p.note}</p>
+              </div>
+            ) : (
+              <div className="pr-all"><strong>Every plan includes</strong><ul>{FEATURES.map(f => <li key={f}>{f}</li>)}</ul></div>
+            )}
           </article>
         ))}
       </div>
-      <p className="pr-fine">Every plan has every feature. A sender is one person sending from their own mailbox. The trial asks for a card and charges nothing for 14 days; cancel any time.{CURRENCIES[cur].vat ? ' Prices exclude VAT where it applies.' : ''} More than 15 senders? <a href="mailto:hello@firstword.io">Talk to us</a>.</p>
+      <p className="pr-fine">Plans differ by how many people send. That’s it: locking features away to push you up a plan is petty, so we don’t. A sender is one person sending from their own inbox. The trial asks for a card and charges nothing for 14 days; cancel any time.{CURRENCIES[cur].vat ? ' Prices exclude VAT where it applies.' : ''} More than 15 senders? <a href="mailto:hello@firstword.io">Talk to us</a>.</p>
     </div>
   );
 }
