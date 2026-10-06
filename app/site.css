@@ -223,3 +223,26 @@
   .sq-kind { min-width: 0; }
   .sq-steps button { flex-wrap: wrap; }
 }
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+.site .btn { white-space: nowrap; }
+.site-bar nav a { white-space: nowrap; }
+.foot-theme { display: none; }
+@media (max-width: 44rem) {
+  .site-bar { padding: 0.875rem 0; }
+  .site-bar nav { gap: 1rem; }
+  .site-bar .theme-switch { display: none; }
+  .foot-theme { display: block; }
+  .site-bar .btn-sm { padding: 0.5rem 0.875rem; }
+  .hero-cta { display: grid; width: 100%; }
+  .hero-cta .btn, .closing .btn { width: 100%; justify-content: center; }
+  /* The race timeline: times sit above each message, the line runs down the left. */
+  .race-lead { grid-template-columns: 1fr; gap: 0.25rem; }
+  .race-steps::before { left: 0.25rem; }
+  .race-steps li { grid-template-columns: 1fr; gap: 0.125rem; padding-left: 1.5rem; }
+  .race-steps li::before { left: calc(0.25rem - 4px); }
+  .race-steps li > div { padding-left: 0; }
+  .race-reply > div { margin-left: 0; }
+  .race-done .race-time { display: none; }
+}
+@media (max-width: 22rem) { .site-bar nav a:not(.btn) { display: none; } }

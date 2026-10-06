@@ -25,6 +25,7 @@ export function SiteFooter() {
     <footer className="site-foot">
       <Wordmark href="/" />
       <nav aria-label="Legal"><Link href="/privacy">Privacy policy</Link><Link href="/terms">Terms of service</Link><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a></nav>
+      <div className="foot-theme"><ThemeSwitch /></div>
       <p className="hint">© {new Date().getFullYear()} {COMPANY.legalName || COMPANY.brand}</p>
     </footer>
   );
