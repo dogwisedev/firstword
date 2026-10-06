@@ -12,7 +12,7 @@
 .site-bar .theme-switch { margin-left: 0.25rem; }
 .site-bar nav a:not(.btn) { color: var(--ink); text-decoration: none; }
 .site-bar nav a:not(.btn):hover { color: var(--go); }
-@media (max-width: 44rem) { .site-bar nav a[href^="/#"] { display: none; } }
+@media (max-width: 44rem) { .site-bar nav a[href*="/#"] { display: none; } }
 
 /* Hero: the promise, and the race to the lead. */
 .hero { display: grid; gap: clamp(2.5rem, 6vw, 5rem); grid-template-columns: 1.05fr 0.95fr; align-items: center; padding-top: clamp(1.5rem, 5vw, 4rem); }
