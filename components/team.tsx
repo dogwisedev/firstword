@@ -63,7 +63,8 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
 
   const gmailCell = (p: Person) => {
     const m = p.mailbox, isMe = p.email === me.email;
-    if (!p.senderId) return <span className="hint">—</span>;
+    // Your own Gmail can always be connected; for others it needs them to be a sender first.
+    if (!p.senderId && !(isMe && !m)) return <span className="hint">—</span>;
     if (!m) return isMe && googleReady ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">Connect Gmail</a>
       : <span className="hint">{p.userId ? 'Not connected yet' : 'Connects after joining'}</span>;
     const own = m.userId === me.id;
@@ -83,7 +84,7 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
         <p>{hub ? 'Your people and your HubSpot users in one list.' : 'Your people.'} Each person sends from their own Gmail, so replies come straight back to them.</p></div></header>
       {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
-      {mine?.senderId && !mine.mailbox && googleReady && (
+      {mine && !mine.mailbox && googleReady && (
         <div className="card callout">
           <div><h2>Connect your Gmail</h2><p>Firstword only asks Google for permission to send email as you. It can’t read your inbox. If Google says it hasn’t verified Firstword yet, click <strong>Advanced</strong>, then <strong>Go to Firstword</strong>.</p></div>
           <a className="btn btn-primary btn-auto" href="/api/connections/google/start">Connect Gmail</a>

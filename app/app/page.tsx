@@ -6,6 +6,7 @@ import { db, schema } from '@/lib/core/db';
 import { getHubSpotConnection } from '@/lib/integrations/hubspot/connection';
 import { hubspotConfigured } from '@/lib/integrations/hubspot/config';
 import { listGmailConnections } from '@/lib/integrations/google/connection';
+import { googleConfigured } from '@/lib/integrations/google/config';
 import { sourceOf } from '@/lib/contacts/source';
 import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
 import { UseSpreadsheetButton } from '@/components/setup';
@@ -92,7 +93,8 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
         myGmail?.status === 'active'
           ? { name: 'Gmail', state: 'on', text: <>Sending as {myGmail.externalAccountId}. Each person on your team connects their own.</>, action: <a className="btn btn-secondary btn-sm btn-auto" href="/app/team">Manage</a> }
           : { name: 'Gmail', state: 'available', text: myGmail ? 'Your Gmail needs reconnecting.' : 'Send from your own Gmail or Google Workspace address, so replies come straight to you.',
-              action: <a className="btn btn-primary btn-sm btn-auto" href="/app/team">{myGmail ? 'Reconnect' : 'Connect Gmail'}</a> },
+              // Straight to Google: Team is for managing, not the only way in.
+              action: googleConfigured() ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">{myGmail ? 'Reconnect' : 'Connect Gmail'}</a> : undefined },
         { name: 'Outlook', state: 'soon', text: 'Microsoft 365, Outlook.com and Hotmail.' },
       ]} />
       <Section title="Text messages" question="Which number should texts come from?" options={[
