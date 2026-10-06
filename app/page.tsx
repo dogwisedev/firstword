@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { SiteFooter, SiteHeader } from '@/components/site/chrome';
 import { HeroRace } from '@/components/site/hero-race';
 import { EmailDemo, Pricing, SheetDemo } from '@/components/site/demos';
+import { SequenceDemo } from '@/components/site/sequence-demo';
 import { currencyFor } from '@/lib/marketing/pricing';
 import './site.css';
 
@@ -52,6 +53,15 @@ export default async function Site() {
             <li><h3>Write the follow-up</h3><p>A few emails or texts, spaced out, with each customer’s name and your booking link filled in.</p></li>
             <li><h3>Let it run</h3><p>New leads hear from you in a minute. Follow-ups go out in business hours, in their time zone. When they reply, it stops.</p></li>
           </ol>
+        </section>
+
+        <section className="seq">
+          <div className="seq-copy">
+            <h2>Follow-up that knows when to stop</h2>
+            <p>Mix emails, texts and designed marketing emails, spaced however you like. Each one goes out in the customer’s own business hours. The moment they reply, the rest are cancelled, so the conversation is yours.</p>
+            <p className="hint">Click a step to see the message, then see what happens when Dana replies.</p>
+          </div>
+          <SequenceDemo />
         </section>
 
         <section className="jewel">

@@ -1,7 +1,7 @@
 'use client';
 // The interactive demos. Nothing moves until the visitor clicks.
 import { useEffect, useState } from 'react';
-import { CURRENCIES, FEATURES, PLANS, type Currency } from '@/lib/marketing/pricing';
+import { CURRENCIES, ELSEWHERE, FEATURES, PLANS, type Currency } from '@/lib/marketing/pricing';
 
 // ── AI prompt -> HTML -> paste -> polished email ─────────────────────────────
 const PROMPT = 'Write a spring email for Atlas Build & Design, our design-and-build firm: free design consultations this season. Premium but warm, with one clear button to book.';
@@ -151,18 +151,22 @@ export function Pricing({ initial, signupUrl }: { initial: Currency; signupUrl: 
             <p className="pr-senders"><strong>{p.senders}</strong>{p.extraSender && <>, then {sym}{p.extraSender[cur]} per extra sender</>}</p>
             <a className={`btn ${p.featured ? 'btn-primary' : 'btn-secondary'}`} href={`${signupUrl}?plan=${p.id}`}>Start 14-day trial</a>
             <p className="pr-help">{p.help}</p>
-            {p.note ? (
-              <div className="pr-same">
-                <strong>Every feature in Business. Yes, all of them.</strong>
-                <p>{p.note}</p>
-              </div>
-            ) : (
-              <div className="pr-all"><strong>Every plan includes</strong><ul>{FEATURES.map(f => <li key={f}>{f}</li>)}</ul></div>
-            )}
+            <span className="pr-every">Every feature included</span>
           </article>
         ))}
       </div>
-      <p className="pr-fine">Plans differ by how many people send. That’s it: locking features away to push you up a plan is petty, so we don’t. A sender is one person sending from their own inbox. The trial asks for a card and charges nothing for 14 days; cancel any time.{CURRENCIES[cur].vat ? ' Prices exclude VAT where it applies.' : ''} More than 15 senders? <a href="mailto:hello@firstword.io">Talk to us</a>.</p>
+      <section className="pr-promise">
+        <div className="pr-stance">
+          <h3>We don’t believe in holding back features.</h3>
+          <p>Plenty of tools lock their best features behind bigger plans, then wait for you to upgrade. That’s petty. Every Firstword plan gets everything; you only pay for how many people send.</p>
+          <table className="pr-vs">
+            <thead><tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Elsewhere</th><th scope="col">Firstword</th></tr></thead>
+            <tbody>{ELSEWHERE.map(f => <tr key={f}><th scope="row">{f}</th><td><s>Top plan only</s></td><td><strong>Every plan</strong></td></tr>)}</tbody>
+          </table>
+        </div>
+        <div className="pr-list"><h4>Every plan includes</h4><ul>{FEATURES.map(f => <li key={f}>{f}</li>)}</ul></div>
+      </section>
+      <p className="pr-fine">A sender is one person sending from their own inbox. The trial asks for a card and charges nothing for 14 days; cancel any time.{CURRENCIES[cur].vat ? ' Prices exclude VAT where it applies.' : ''} More than 15 senders? <a href="mailto:hello@firstword.io">Talk to us</a>.</p>
     </div>
   );
 }
