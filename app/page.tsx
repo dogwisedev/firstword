@@ -66,7 +66,7 @@ export default async function Site() {
 
         <section className="jewel">
           <div className="jewel-copy">
-            <h2>From an AI draft to a polished email in a minute</h2>
+            <h2>From a prompt to a polished email in a minute</h2>
             <p>Ask your AI assistant for a marketing email, paste the HTML into Firstword, and send it to the right people. Firstword cleans the code, keeps your personal touches, checks it for spam triggers, and adds the legal footer for you.</p>
             <p className="hint">Or build one yourself in the drag-and-drop designer.</p>
           </div>
