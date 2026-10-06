@@ -11,10 +11,14 @@ function sameString(a: string, b: string): boolean {
 }
 
 export function proxy(req: NextRequest) {
+  // The app's own address opens the app; the marketing site lives at firstword.io.
+  if (req.nextUrl.pathname === '/') {
+    return (req.headers.get('host') ?? '').startsWith('app.') ? NextResponse.redirect(new URL('/app', req.url)) : NextResponse.next();
+  }
   const key = req.nextUrl.pathname.split('/')[2] ?? '';
   const expected = process.env.BACKSTAGE_KEY ?? '';
   if (expected.length >= 20 && sameString(key, expected)) return NextResponse.next();
   return NextResponse.rewrite(new URL('/__nf', req.url));
 }
 
-export const config = { matcher: ['/backstage/:path*'] };
+export const config = { matcher: ['/', '/backstage/:path*'] };
