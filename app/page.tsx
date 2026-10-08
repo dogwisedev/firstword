@@ -16,7 +16,7 @@ const FAQ = [
   ['Do I need a CRM?', 'No. If you have one, Firstword reads your contacts and deals from it and logs every message on the customer’s record. If you don’t, upload the spreadsheet you already keep, or add people by hand, and Firstword keeps the list for you.'],
   ['Which email and texting services can I use?', 'Firstword connects to the email account you already use, so every message comes from you and replies land in your inbox. Texting from your business number is next, followed by WhatsApp and more email providers. If you need a particular one, tell us.'],
   ['What happens when someone replies?', 'Their follow-up stops straight away, so nobody gets an automatic message after answering you. The conversation is yours from there.'],
-  ['Will my emails end up in spam?', 'Firstword sends like a person would: within the hours you choose, in each customer’s own time zone, at a steady pace, with new mailboxes warmed up gradually. It adds unsubscribe links for you and checks marketing emails for common spam triggers before they go out.'],
+  ['Will my emails end up in spam?', 'Firstword sends like a person would: within the hours you choose, in each customer’s own time zone, at a steady pace, with new mailboxes starting at a low daily limit. It adds unsubscribe links for you and checks marketing emails for common spam triggers before they go out.'],
   ['Does it work for large teams?', 'Yes. Each person sends from their own inbox, with their own limits, and owners decide what gets switched on. Teams send thousands of messages a day across many senders. For more than 15 senders, talk to us about volume pricing.'],
   ['Is my data safe?', 'Your data is encrypted, kept separate from every other business, and never sold or used for advertising. Firstword can send email as you but can’t read your inbox. Our privacy policy has the details.'],
   ['Is there a contract?', 'No. Pay monthly or yearly and cancel any time. Your data is yours to export or delete whenever you like.'],
@@ -87,7 +87,7 @@ export default async function Site() {
           <dl>
             <div><dt>Built for volume</dt><dd>Thousands of messages a day across your whole team, each person sending from their own inbox at a pace that protects your reputation.</dd></div>
             <div><dt>Two versions, one winner</dt><dd>Test two subject lines or messages. Firstword splits leads evenly, shows which gets more replies, and keeps the winner with one click.</dd></div>
-            <div><dt>Sent like a person would</dt><dd>Within your business hours, in each customer’s own time zone, with new mailboxes warmed up gradually.</dd></div>
+            <div><dt>Sent like a person would</dt><dd>Within your business hours, in each customer’s own time zone, with new mailboxes starting at a low daily limit.</dd></div>
             <div><dt>Every message on the record</dt><dd>With your CRM connected, each message is logged on the customer and the deal, so the whole team sees what went out.</dd></div>
             <div><dt>Unsubscribes handled</dt><dd>One-click unsubscribe in every email, honoured across every sequence, and your business address in marketing emails as the law requires.</dd></div>
             <div><dt>Reports you can trust</dt><dd>Sent, opened, clicked and replied, per sequence, step and version, with a live feed of everything that happened.</dd></div>

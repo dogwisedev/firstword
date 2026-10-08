@@ -51,7 +51,7 @@ export default function Terms() {
         <ul>
           <li>send messages to bought, rented or scraped lists, or to people who haven’t agreed to hear from you;</li>
           <li>send anything illegal, deceptive, fraudulent, harassing, hateful or sexually explicit, or anything that phishes or spreads malware;</li>
-          <li>get around sending limits, warm-up, unsubscribes or other safeguards, or hide where messages come from;</li>
+          <li>get around sending limits, unsubscribes or other safeguards, or hide where messages come from;</li>
           <li>break the rules of the email, CRM or texting services you connect;</li>
           <li>probe, overload, copy or reverse-engineer Firstword, or access other customers’ data.</li>
         </ul>

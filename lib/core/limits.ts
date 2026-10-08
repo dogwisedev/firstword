@@ -40,7 +40,7 @@ export function perRun(dailyCap: number, windowMinutes: number, runEveryMinutes 
   return Math.max(1, Math.ceil(dailyCap / runs));
 }
 
-/** Warm-up ramp for a newly connected mailbox: 25/day on day 1, doubling until the cap. */
+/** Slow start for a newly connected mailbox: 25/day on day 1, doubling until the cap. */
 export function warmupCap(cap: number, connectedAt: Date, now = new Date()): number {
   const days = Math.max(0, Math.floor((now.getTime() - connectedAt.getTime()) / 86_400_000));
   return Math.min(cap, 25 * 2 ** days);

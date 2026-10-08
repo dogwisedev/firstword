@@ -64,10 +64,32 @@ export default function Privacy() {
         </ul>
 
         <h2 id="p5">5. Data from Google</h2>
-        <p>If you sign in with Google, we receive your name, email address and profile picture. If you connect Gmail, Firstword asks only for permission to send email on your behalf (the <code>gmail.send</code> permission). It cannot read, search or delete your email.</p>
-        <p>Firstword’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. In particular, we use Google data only to provide and improve the features you use in Firstword; we don’t transfer it except as needed to provide those features, to comply with law, or as part of a merger or acquisition; we don’t use it for advertising; we don’t use it to train AI or machine-learning models; and people at Firstword don’t read it unless you ask us to, it’s needed for security, or the law requires it.</p>
-        <p>Firstword does not use any artificial intelligence or machine-learning service, whether third-party or self-hosted, to process data received from Google, and never sends Google user data to one. Where our website mentions AI, it means you can use your own AI assistant, outside Firstword, to draft an email design that you then paste in; no Google data is involved.</p>
-        <p>You can remove Firstword’s access at any time in Firstword (Team) or in your Google Account under Security, Third-party apps.</p>
+        <p>This section covers data Firstword receives from Google when you sign in with Google or connect a Gmail or Google Workspace account. Firstword’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+        <h3>What we access</h3>
+        <ul>
+          <li><strong>Signing in with Google:</strong> your name, email address, whether it’s verified, your profile picture, and your Google account ID.</li>
+          <li><strong>Connecting Gmail:</strong> the email address of the account you connect, and an access token with one permission, <code>gmail.send</code>, which lets Firstword send email as you. Firstword cannot read, search, modify or delete any email in your mailbox, and does not receive your messages, contacts or calendar.</li>
+        </ul>
+        <h3>How we use it</h3>
+        <ul>
+          <li>Your sign-in details identify you and log you in.</li>
+          <li>The access token is used only to send the emails you or your team set up in Firstword, such as a sequence’s follow-up emails and test emails, from your own address. Each email is composed in Firstword from your workspace’s content and sent to the recipients your workspace chose.</li>
+          <li>We don’t use Google data for advertising, sell it, use it to decide on credit or lending, or use it for anything other than providing and improving the Firstword features you use.</li>
+        </ul>
+        <h3>Who we share it with</h3>
+        <p>We don’t transfer Google user data to anyone, except as needed to provide Firstword’s features (it’s stored by our hosting and database providers, Vercel and Neon, on our behalf), to comply with the law, or as part of a merger or acquisition with this policy continuing to apply. It is never sold or shared with advertisers or data brokers.</p>
+        <h3>Artificial intelligence</h3>
+        <p>Firstword does not use any artificial intelligence or machine-learning service, whether third-party or self-hosted, to process data received from Google, and never sends Google user data to one. Google user data is never used to develop, improve or train AI or machine-learning models. Where our website mentions AI, it means you can use your own AI assistant, outside Firstword, to draft an email design that you then paste in; no Google data is involved.</p>
+        <h3>How we protect it</h3>
+        <p>Access tokens are encrypted with AES-256-GCM using keys kept separate from the database, and are only ever decrypted at the moment an email is sent. All data travels over encrypted connections (TLS). Each business’s data is isolated from every other’s, and staff access is limited, needs a stated reason, and is recorded in the customer’s audit log.</p>
+        <h3>How long we keep it, and deleting it</h3>
+        <ul>
+          <li>When you disconnect Gmail in Firstword (on the Team page), we delete the access token immediately and ask Google to revoke it. If you remove Firstword’s access in your Google Account (Security, Third-party apps), the token stops working at once and we delete it.</li>
+          <li>Your sign-in details are kept while your account is open and deleted within 30 days of you closing it or asking us to.</li>
+          <li>Records of emails sent (who they went to, when, and from which address) are kept for the workspace’s reports until the workspace is closed, then deleted within 30 days.</li>
+          <li>To have your Google data deleted at any time, write to {mail}.</li>
+        </ul>
+        <p>Firstword is used to follow up with people who have contacted a business or agreed to hear from it. Sending unsolicited bulk email (cold email) is not allowed, as our <a href="/terms#t4">terms</a> explain.</p>
 
         <h2 id="p6">6. If a business contacted you through Firstword</h2>
         <p>That business is responsible for your data and for having permission to contact you. To stop their emails, use the unsubscribe link in any of them; for texts, reply STOP. Firstword honours these for that business straight away. For anything else, such as getting a copy of your data, contact the business directly. If you can’t reach them, write to us and we’ll pass your request on and help where we can.</p>

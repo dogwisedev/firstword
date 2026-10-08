@@ -20,7 +20,7 @@ export const FEATURES = [
   'A/B testing that keeps the winner',
   'Personal fields and booking links in every message',
   'Sending hours in each customer’s own time zone',
-  'Mailbox warm-up and sending limits that protect your reputation',
+  'Daily sending limits that start low for new mailboxes',
   'Unsubscribes and legal footers handled for you',
   'Every message logged on the customer’s record',
   'Reports and a live activity feed',

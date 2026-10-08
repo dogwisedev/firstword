@@ -70,7 +70,7 @@ export function SettingsForm({ initial, canEdit, ceilings }: { initial: S; canEd
             value={s.textsPerNumberPerDay} onChange={e => set({ textsPerNumberPerDay: num(e.target.value, ceilings.textsPerNumberPerDay) })} /> people a day</label></div>
           <p className="hint">Up to {ceilings.emailsPerSenderPerDay.toLocaleString()} emails and {ceilings.textsPerNumberPerDay.toLocaleString()} texts a day, to protect your accounts with Google and your carrier. Messages over the limit wait for the next day.</p>
           <label className="check"><input type="checkbox" checked={s.warmupEnabled} onChange={e => set({ warmupEnabled: e.target.checked })} />
-            {' '}Warm up newly connected mailboxes (start at 25 a day, doubling daily up to the limit)</label>
+            {' '}Start new mailboxes slowly (25 emails on the first day, doubling each day up to the limit)</label>
         </section>
         <section className="card">
           <h2>Notifications</h2>
