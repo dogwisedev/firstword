@@ -8,6 +8,7 @@ import { hubspotConfigured } from '@/lib/integrations/hubspot/config';
 import { listGmailConnections } from '@/lib/integrations/google/connection';
 import { googleConfigured } from '@/lib/integrations/google/config';
 import { sourceOf } from '@/lib/contacts/source';
+import { getQuo } from '@/lib/integrations/quo/connection';
 import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
 import { UseSpreadsheetButton } from '@/components/setup';
 
@@ -51,9 +52,10 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
   const first = user.name?.split(' ')[0];
   const admin = role !== 'member';
   const source = sourceOf(ctx);
-  const [hubspot, mailboxes, contactCount] = await Promise.all([
+  const [hubspot, mailboxes, contactCount, quo] = await Promise.all([
     getHubSpotConnection(ctx.tenantId), listGmailConnections(ctx.tenantId),
     db().select({ n: count() }).from(schema.contacts).where(eq(schema.contacts.tenantId, ctx.tenantId)).then(r => r[0]?.n ?? 0),
+    getQuo(ctx.tenantId),
   ]);
   const senders = hubspot ? (await db().select({ n: count() }).from(schema.senders).where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0 : 0;
   const myGmail = mailboxes.find(m => m.userId === user.id);
@@ -98,7 +100,11 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
         { name: 'Outlook', state: 'soon', text: 'Microsoft 365, Outlook.com and Hotmail.' },
       ]} />
       <Section title="Text messages" question="Which number should texts come from?" options={[
-        { name: 'Quo', state: 'soon', text: 'Send from your team’s Quo numbers. Replies stop the sequence.' },
+        quo ? { name: 'Quo', state: quo.status === 'active' ? 'on' : 'available',
+            text: quo.status === 'active' ? <>Sending from {quo.meta.numbers.length} Quo {quo.meta.numbers.length === 1 ? 'number' : 'numbers'}. Replies and STOP come back automatically.</> : 'Quo stopped accepting Firstword’s key. Reconnect to keep texting.',
+            action: <a className={`btn btn-sm btn-auto ${quo.status === 'active' ? 'btn-secondary' : 'btn-primary'}`} href="/app/connections/quo">{quo.status === 'active' ? 'Manage' : 'Reconnect'}</a> }
+          : { name: 'Quo', state: 'available', text: 'Send from your team’s Quo numbers. Replies stop the sequence, and STOP opts people out.',
+            action: admin ? <a className="btn btn-primary btn-sm btn-auto" href="/app/connections/quo">Connect Quo</a> : undefined },
       ]} />
     </main>
   );

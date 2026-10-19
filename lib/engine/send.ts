@@ -17,6 +17,9 @@ import { fillFields, fieldsUsed, textToHtml, trackLinks, addBeforeBodyEnd, marke
 import { hubspotTimezone, nextSendTime } from './schedule';
 import { recordEvent } from './events';
 import { pickVersion, versionsOf } from './variants';
+import { sendSmsStep } from './sms';
+import { getQuo } from '../integrations/quo/connection';
+import { normalizePhone } from '../contacts/clean';
 
 const BATCH = 200;
 const RETRY_LATER_MS = 60 * 60 * 1000;
@@ -53,6 +56,11 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   const dealIds = due.map(d => d.e.dealId).filter((x): x is string => !!x);
   const deals = hubspotMode && dealIds.length ? await readRecords(ctx.tenantId, 'deals', dealIds, ['hubspot_owner_id', 'dealname', ...used.deal]) : new Map();
   const fallbackSender = hubspotMode ? null : await defaultSenderId(ctx.tenantId);
+  const anyText = due.some(d => stepsOf(d.c.id)[d.e.currentStep - 1]?.channel === 'sms');
+  const quoConn = anyText ? await getQuo(ctx.tenantId) : null;
+  const phones = anyText ? [...contacts.values()].map(c => normalizePhone(c.props.mobilephone ?? c.props.phone ?? null)).filter((x): x is string => !!x) : [];
+  const smsSuppressed = new Set((phones.length ? await db().select({ a: SU.address }).from(SU)
+    .where(and(eq(SU.tenantId, ctx.tenantId), eq(SU.channel, 'sms'), inArray(SU.address, phones))) : []).map(r => r.a));
   const emails = [...contacts.values()].map(c => c.email?.toLowerCase()).filter((x): x is string => !!x);
   const suppressed = new Set((emails.length ? await db().select({ a: SU.address }).from(SU)
     .where(and(eq(SU.tenantId, ctx.tenantId), eq(SU.channel, 'email'), inArray(SU.address, emails))) : []).map(r => r.a));
@@ -64,6 +72,9 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   const campaignToday = new Map((await db().select({ c: M.campaignId, n: count() }).from(M)
     .where(and(eq(M.tenantId, ctx.tenantId), eq(M.status, 'sent'), gte(M.sentAt, midnight), inArray(M.campaignId, campaignIds))).groupBy(M.campaignId)).map(r => [r.c, r.n]));
   const thisRun = new Map<string, number>();
+  const textsToday = new Map((anyText ? await db().select({ s: M.senderId, n: count() }).from(M)
+    .where(and(eq(M.tenantId, ctx.tenantId), eq(M.channel, 'sms'), eq(M.status, 'sent'), gte(M.sentAt, midnight))).groupBy(M.senderId) : []).map(r => [r.s, r.n]));
+  const textsThisRun = new Map<string, number>();
   const windowMins = Math.max(60, ctx.settings.sendEndMins - ctx.settings.sendStartMins);
 
   const wait = async (e: Enr, until: Date, reason: string | null, attempt = false) => {
@@ -93,18 +104,34 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
       const when = nextSendTime(now, tz, { start: c.sendStartMins ?? ctx.settings.sendStartMins, end: c.sendEndMins ?? ctx.settings.sendEndMins, days: c.sendDays ?? ctx.settings.sendDays });
       if (when > now) { await wait(e, when, null); continue; }
 
-      if (step.channel === 'sms') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), 'Texts start sending once Quo is connected'); continue; }
-
-      const email = contact.email?.trim().toLowerCase();
-      if (!email) { await end(e, 'stopped', 'Contact has no email address'); continue; }
-      if (contact.optedOut || suppressed.has(email)) { await end(e, 'stopped', 'Contact unsubscribed'); continue; }
-
       // HubSpot mode: the deal or contact owner in HubSpot. Firstword mode: the contact's owner, or the workspace owner.
       const ownerId = c.senderRule === 'contact_owner' ? contact.ownerHubspotId : c.senderRule === 'deal_owner' ? (deal?.hubspot_owner_id ?? contact.ownerHubspotId) : null;
       const sender = c.senderRule === 'fixed' ? senders.find(s => s.id === c.fixedSenderId)
         : hubspotMode ? senders.find(s => s.hubspotOwnerId === ownerId)
         : senders.find(s => s.id === (contact.ownerSenderId ?? fallbackSender));
-      if (!sender) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), !hubspotMode ? 'No sender: give the contact an owner, or connect the owner’s Gmail' : ownerId ? `HubSpot owner ${ownerId} isn't a Firstword sender` : 'The contact has no owner in HubSpot', true); continue; }
+      if (!sender) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), !hubspotMode ? 'No sender: give the contact an owner' : ownerId ? `HubSpot owner ${ownerId} isn't a Firstword sender` : 'The contact has no owner in HubSpot', true); continue; }
+
+      if (step.channel === 'sms') {
+        if (!quoConn) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), 'Texts start sending once Quo is connected'); continue; }
+        if (quoConn.status !== 'active') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), 'Quo needs reconnecting (Home, Text messages)', true); continue; }
+        const phone = normalizePhone(contact.props.mobilephone ?? contact.props.phone ?? null);
+        if (!phone) { await end(e, 'stopped', 'Contact has no mobile number'); continue; }
+        if (smsSuppressed.has(phone)) { await end(e, 'stopped', 'Contact opted out of texts'); continue; }
+        if (!sender.quoNumberId) { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} has no Quo number yet (Home, Text messages)`, true); continue; }
+        const cap = ctx.limits.textsPerNumberPerDay, ran = textsThisRun.get(sender.id) ?? 0;
+        if ((textsToday.get(sender.id) ?? 0) + ran >= cap || ran >= perRun(cap, windowMins)) { sum.waiting++; continue; }
+        if (c.maxSendsPerDay && (campaignToday.get(c.id) ?? 0) >= clamp(c.maxSendsPerDay, ceilings().enrollmentsPerCampaignPerDay)) { sum.waiting++; continue; }
+        const sentAlready = await db().select({ id: M.id }).from(M).where(and(eq(M.enrollmentId, e.id), eq(M.stepId, step.id), gte(M.sentAt, e.enrolledAt), eq(M.status, 'sent'))).limit(1);
+        if (sentAlready.length) { await advance(e, c); continue; }
+        await sendSmsStep(ctx, { e, c, step, values: valuesFor(ctx, contact.props, deal, sender, sender.email), phone, sender, quo: quoConn, now,
+          // Only texts Quo accepted count toward the limits.
+          onSent: () => { sum.sent++; textsThisRun.set(sender.id, (textsThisRun.get(sender.id) ?? 0) + 1); campaignToday.set(c.id, (campaignToday.get(c.id) ?? 0) + 1); }, advance, end, wait });
+        continue;
+      }
+
+      const email = contact.email?.trim().toLowerCase();
+      if (!email) { await end(e, 'stopped', 'Contact has no email address'); continue; }
+      if (contact.optedOut || suppressed.has(email)) { await end(e, 'stopped', 'Contact unsubscribed'); continue; }
       const box = sender.mailboxConnectionId ? mailboxes.get(sender.mailboxConnectionId) : undefined;
       if (!box || box.status !== 'active') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to connect Gmail`, true); continue; }
 
@@ -129,6 +156,15 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   return sum;
 }
 
+/** The values {{contact.*}}, {{deal.*}}, {{sender.*}} and {{workspace.*}} fill in from. */
+function valuesFor(ctx: TenantContext, contact: Record<string, string | null>, deal: Record<string, string | null> | null, sender: typeof SE.$inferSelect, senderEmail: string): Values {
+  return {
+    contact, deal: deal ?? {},
+    sender: { ...sender.fields, first_name: sender.name?.split(' ')[0] ?? '', name: sender.name ?? '', email: senderEmail, booking_link: sender.bookingLink || ctx.settings.bookingLinkFallback || '' },
+    workspace: ctx.settings.fields ?? {},
+  };
+}
+
 async function sendStep(ctx: TenantContext, a: {
   e: Enr; c: Camp; step: Step; contact: Record<string, string | null>; deal: Record<string, string | null> | null; logToHubSpot: boolean;
   sender: typeof SE.$inferSelect; box: typeof CO.$inferSelect; email: string; now: Date; designs: Map<string, typeof DE.$inferSelect>; sum: SendSummary;
@@ -136,11 +172,7 @@ async function sendStep(ctx: TenantContext, a: {
 }) {
   const { e, c, step, contact, deal, sender, box, email, now, sum } = a;
   const app = appUrl();
-  const values: Values = {
-    contact, deal: deal ?? {},
-    sender: { ...sender.fields, first_name: sender.name?.split(' ')[0] ?? '', name: sender.name ?? '', email: box.externalAccountId, booking_link: sender.bookingLink || ctx.settings.bookingLinkFallback || '' },
-    workspace: ctx.settings.fields ?? {},
-  };
+  const values: Values = valuesFor(ctx, contact, deal, sender, box.externalAccountId);
   const messageId = crypto.randomUUID();
   const unsub = unsubscribeToken(ctx.tenantId, e.id, email);
   const version = pickVersion(step.id, e.contactId, versionsOf(step));
