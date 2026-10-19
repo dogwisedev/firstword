@@ -9,6 +9,8 @@ import { listGmailConnections } from '@/lib/integrations/google/connection';
 import { googleConfigured } from '@/lib/integrations/google/config';
 import { sourceOf } from '@/lib/contacts/source';
 import { getQuo } from '@/lib/integrations/quo/connection';
+import { syncStateOf } from '@/lib/integrations/quo/contacts';
+import { UseQuoContactsButton } from '@/components/quo-contacts';
 import { DisconnectHubSpotButton } from '@/components/hubspot-connection';
 import { UseSpreadsheetButton } from '@/components/setup';
 
@@ -78,6 +80,15 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
       ? { name: 'Spreadsheet', state: 'off', text: 'Not used while your contacts come from HubSpot.' }
       : { name: 'Spreadsheet', state: 'available', text: 'Upload an Excel or CSV file, or a Google Sheet. Firstword keeps the contact list for you.', action: admin ? <UseSpreadsheetButton /> : undefined };
 
+  const quoSync = syncStateOf(quo?.meta as unknown as Record<string, unknown> | undefined);
+  const quoContactsOption: Option = source === 'hubspot'
+    ? { name: 'Quo', state: 'off', text: 'Not used while your contacts come from HubSpot.' }
+    : !quo ? { name: 'Quo', state: 'available', text: 'Use the contacts already in your Quo workspace. They stay in step automatically.',
+        action: admin ? <a className="btn btn-primary btn-sm btn-auto" href="/app/connections/quo">Connect Quo</a> : undefined }
+    : quoSync.enabled ? { name: 'Quo', state: 'on', text: <>Your Quo contacts{typeof quoSync.total === 'number' ? <> ({quoSync.total.toLocaleString()})</> : null} sync every 30 minutes.{quoSync.error ? ' The last sync had a problem.' : ''}</>,
+        action: <a className="btn btn-secondary btn-sm btn-auto" href="/app/connections/quo">Manage</a> }
+    : { name: 'Quo', state: 'available', text: 'Use the contacts already in your Quo workspace. They stay in step automatically.', action: admin && quo.status === 'active' ? <UseQuoContactsButton /> : undefined };
+
   return (
     <main className="page page-wide">
       <header className="page-head"><div>
@@ -89,7 +100,7 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
 
       <Section title="Customer data" question="Where should we get your customer information?" options={[
         hubspotOption, sheetOption,
-        { name: 'Quo', state: 'soon', text: 'Use the contacts already in your Quo workspace. They stay in step automatically.' },
+        quoContactsOption,
       ]} />
       <Section title="Email" question="Which address should emails come from?" options={[
         myGmail?.status === 'active'

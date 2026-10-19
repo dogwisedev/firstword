@@ -27,3 +27,17 @@ describe('Quo webhooks', () => {
     expect(parseIncoming({ type: 'message.received', data: { object: { from: '+15550001111', direction: 'outgoing', text: 'ours' } } })).toBeNull();
   });
 });
+
+import { mapQuoContact } from '../lib/integrations/quo/contacts';
+describe('Quo contacts', () => {
+  it('takes the first usable email and phone, and turns company, role and custom fields into fields', () => {
+    const m = mapQuoContact({ id: 'c1', createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-02T00:00:00Z',
+      defaultFields: { firstName: ' Dana ', lastName: 'Ortiz', company: 'Ortiz Homes', role: null,
+        emails: [{ name: 'work', value: 'not an email' }, { name: 'home', value: 'Dana@Example.COM ' }],
+        phoneNumbers: [{ name: 'mobile', value: '(512) 555-0101' }] },
+      customFields: [{ name: 'Job type', type: 'multi-select', value: ['Kitchen', 'Bath'] }, { name: 'VIP', type: 'boolean', value: true },
+        { name: 'Visit date', type: 'date', value: '2026-11-03T05:00:00.000Z' }, { name: 'Empty', type: 'string', value: null }] });
+    expect(m).toEqual({ email: 'dana@example.com', phone: '+15125550101', firstName: 'Dana', lastName: 'Ortiz',
+      fields: { company: 'Ortiz Homes', job_type: 'Kitchen, Bath', vip: 'Yes', visit_date: '2026-11-03' } });
+  });
+});

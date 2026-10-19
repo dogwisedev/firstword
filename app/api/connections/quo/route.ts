@@ -12,8 +12,8 @@ export const POST = withWorkspace(async ({ user, role, ctx }, req) => {
   if (role === 'member') return fail(403, 'forbidden', { problems: ['Only owners and admins can connect Quo.'] });
   const body = await readBody(req, z.object({ apiKey: z.string().trim().min(10, 'Paste the whole API key.').max(400) }));
   if (body instanceof Response) return body;
-  // In Firstword mode every team member is a sender, so their Quo numbers can be matched.
-  if (sourceOf(ctx) === 'firstword') for (const m of (await listTeam(ctx.tenantId)).members) await ensureMemberSender(ctx.tenantId, { id: m.userId, email: m.email, name: m.name });
+  // Outside HubSpot mode every team member is a sender, so their Quo numbers can be matched.
+  if (sourceOf(ctx) !== 'hubspot') for (const m of (await listTeam(ctx.tenantId)).members) await ensureMemberSender(ctx.tenantId, { id: m.userId, email: m.email, name: m.name });
   try {
     const r = await connectQuo(ctx.tenantId, body.apiKey, process.env.APP_URL ?? '');
     await audit(ctx.tenantId, user.id, 'quo.connected', undefined, r);

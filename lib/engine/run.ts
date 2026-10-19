@@ -4,6 +4,7 @@ import { acquireLock } from '../core/redis';
 import { tenantKey } from '../core/keys';
 import { getHubSpotConnection } from '../integrations/hubspot/connection';
 import { runTriggers, type TriggerSummary } from './triggers';
+import { syncQuoContactsIfDue } from '../integrations/quo/contacts';
 import { checkReplies } from './replies';
 import { sourceOf } from '../contacts/source';
 import { sendDue, type SendSummary } from './send';
@@ -26,6 +27,8 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
   if (!release) return res('busy');
   try {
     // Order matters: stop triggers and replies first, so nobody gets a step they shouldn't.
+    // Quo contacts first (every 30 minutes), so triggers see new people in the same run.
+    if (source === 'firstword') try { await syncQuoContactsIfDue(tenantId); } catch (err) { console.error(`[engine] ${tenantId} Quo contact sync failed`, (err as Error).message); }
     const triggers = await runTriggers(ctx);
     let replies = { replied: 0 };
     if (source === 'hubspot') try { replies = await checkReplies(ctx); } catch (err) { console.error(`[engine] ${tenantId} reply check failed`, (err as Error).message); }
