@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { requireWorkspace } from '@/lib/auth/session';
 import { db, schema } from '@/lib/core/db';
 import { getQuo } from '@/lib/integrations/quo/connection';
@@ -15,6 +15,7 @@ export default async function QuoPage() {
   const q = await getQuo(ctx.tenantId);
   const senders = await db().select({ id: schema.senders.id, name: schema.senders.name, email: schema.senders.email, quoNumberId: schema.senders.quoNumberId })
     .from(schema.senders).where(eq(schema.senders.tenantId, ctx.tenantId));
+  const quoCount = (await db().select({ n: count() }).from(schema.contacts).where(and(eq(schema.contacts.tenantId, ctx.tenantId), eq(schema.contacts.source, 'quo'))))[0]?.n ?? 0;
   return (
     <main className="page">
       <header className="page-head"><div><p><Link href="/app">← Home</Link></p><h1>Quo</h1>
@@ -23,7 +24,7 @@ export default async function QuoPage() {
         connection={q ? { status: q.status, keyLast4: q.meta.keyLast4, webhook: Boolean(q.meta.webhookId), lastError: q.lastError,
           numbers: q.meta.numbers.map(n => ({ id: n.id, number: n.formattedNumber || n.number, name: n.name, usRestricted: n.restrictions?.messaging?.US === 'restricted', users: n.users.map(u => u.email) })) } : null}
         senders={senders.map(s => ({ id: s.id, label: s.name || s.email, email: s.email, quoNumberId: s.quoNumberId }))} />
-      {q && <QuoContactsPanel state={syncStateOf(q.meta as unknown as Record<string, unknown>)} canEdit={role !== 'member'} hubspotMode={sourceOf(ctx) === 'hubspot'} />}
+      {q && <QuoContactsPanel state={syncStateOf(q.meta as unknown as Record<string, unknown>)} canEdit={role !== 'member'} hubspotMode={sourceOf(ctx) === 'hubspot'} quoCount={quoCount} />}
     </main>
   );
 }

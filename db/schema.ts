@@ -169,9 +169,12 @@ export const contacts = pgTable('contacts', {
   source: text('source').notNull().default('manual'),
   sourceRef: text('source_ref'),
   consentNote: text('consent_note'),
+  /** Quo contacts: when a sync last saw this contact in Quo (to remove ones deleted there). */
+  syncedAt: ts('synced_at'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [
+  index('contacts_source_ref_idx').on(t.tenantId, t.source, t.sourceRef),
   uniqueIndex('contacts_email_uq').on(t.tenantId, t.email).where(sql`email is not null`),
   uniqueIndex('contacts_phone_uq').on(t.tenantId, t.phone).where(sql`phone is not null`),
   index('contacts_updated_idx').on(t.tenantId, t.updatedAt),
