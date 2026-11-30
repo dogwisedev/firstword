@@ -102,12 +102,12 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
             </select>
             <button className="btn btn-primary btn-auto" disabled={!!busy}>Send invitation</button>
           </div>
-          <p className="hint">Members build sequences and send from their own Gmail. Admins can also turn sequences on and manage connections, settings and people.</p>
+          <p className="hint">Members build sequences and send from their own mailbox. Admins can also turn sequences on and manage connections, settings and people.</p>
         </form>
       )}
 
       <div className="table-wrap"><table className="table people">
-        <thead><tr><th>Person</th><th>Role</th><th>Gmail</th><th>Booking link</th><th /></tr></thead>
+        <thead><tr><th>Person</th><th>Role</th><th>Email</th><th>Booking link</th><th /></tr></thead>
         <tbody>{people.map(p => {
           const canEditProfile = p.senderId && (admin || p.email === me.email);
           return (

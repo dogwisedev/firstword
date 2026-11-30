@@ -4,7 +4,7 @@ import { and, desc, eq, gte, lt, sql, inArray } from 'drizzle-orm';
 import { db, schema } from '../core/db';
 import { zonedMidnight } from '../core/time';
 
-const { messages: M, events: EV, campaigns: CA, campaignSteps: ST, enrollments: E } = schema;
+const { messages: M, events: EV, campaigns: CA, campaignSteps: ST, enrollments: E, contacts: CT } = schema;
 export const RANGES = [7, 30, 90] as const;
 export type Range = typeof RANGES[number];
 export const toRange = (v: string | undefined): Range => (RANGES.find(r => String(r) === v) ?? 30);
@@ -90,8 +90,10 @@ export const EVENT_TYPES = ['enrolled', 'sent', 'opened', 'clicked', 'replied', 
 
 export async function activity(tenantId: string, f: { campaignId?: string; type?: string; before?: number; limit?: number }) {
   const limit = Math.min(f.limit ?? 50, 200);
-  const rows = await db().select({ id: EV.id, type: EV.type, at: EV.createdAt, contactId: EV.contactId, detail: EV.detail, campaignId: EV.campaignId, campaign: CA.name })
-    .from(EV).leftJoin(CA, eq(CA.id, EV.campaignId))
+  // Spreadsheet and Quo contacts live in Firstword, so they can be shown by name (HubSpot IDs simply don't match).
+  const rows = await db().select({ id: EV.id, type: EV.type, at: EV.createdAt, contactId: EV.contactId, detail: EV.detail, campaignId: EV.campaignId, campaign: CA.name,
+      contactName: sql<string | null>`nullif(trim(coalesce(${CT.firstName}, '') || ' ' || coalesce(${CT.lastName}, '')), '')`, contactAddress: sql<string | null>`coalesce(${CT.email}, ${CT.phone})` })
+    .from(EV).leftJoin(CA, eq(CA.id, EV.campaignId)).leftJoin(CT, and(eq(CT.tenantId, EV.tenantId), eq(CT.id, EV.contactId)))
     .where(and(eq(EV.tenantId, tenantId),
       ...(f.campaignId ? [eq(EV.campaignId, f.campaignId)] : []),
       ...(f.type && (EVENT_TYPES as readonly string[]).includes(f.type) ? [eq(EV.type, f.type as typeof EVENT_TYPES[number])] : []),

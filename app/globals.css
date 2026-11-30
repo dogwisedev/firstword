@@ -164,21 +164,21 @@ a:hover { color: var(--go-hover); }
 .side-head { display: grid; gap: 0.25rem; }
 .side-workspace { color: var(--muted); font-size: 0.875rem; text-decoration: none; font-weight: 700; }
 .side-workspace:hover { color: var(--go); }
-.side-nav { display: grid; gap: 0.25rem; align-content: start; }
+.side-nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; }   /* minmax(0, …): a long sequence name can't widen the sidebar */
 .side-link { display: block; padding: 0.5rem 0.625rem; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 700; }
 .side-link:hover { background: var(--paper); color: var(--ink); }
 .side-link[aria-current='page'] { background: var(--go-tint); color: var(--go-hover); }
 .side-actions { display: flex; gap: 0.5rem; margin: 0.75rem 0 0.25rem; }
 .side-actions .btn { flex: 1; }
-.side-tree { display: grid; gap: 0.5rem; margin-top: 0.25rem; }
-.side-group { display: grid; gap: 0.125rem; }
+.side-tree { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 0.25rem; }
+.side-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
 .side-folder { display: flex; align-items: center; gap: 0.25rem; }
 .side-folder-plain { color: var(--muted); font-size: 0.8125rem; font-weight: 700; padding: 0.25rem 0.625rem; }
 .side-folder-toggle { flex: 1; display: flex; align-items: center; gap: 0.375rem; background: none; border: 0; padding: 0.25rem 0.375rem; font: 700 0.8125rem/1.4 var(--font-body); color: var(--muted); cursor: pointer; text-align: left; border-radius: 6px; }
 .side-folder-toggle:hover { color: var(--ink); background: var(--paper); }
 .caret { width: 0.75rem; display: inline-block; }
 .side-count { margin-left: auto; font-weight: 400; }
-.side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.side-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .side-seq { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.625rem 0.375rem 1.25rem; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 0.9375rem; }
 .side-seq:hover { background: var(--paper); color: var(--ink); }
 .side-seq[aria-current='page'] { background: var(--go-tint); color: var(--go-hover); font-weight: 700; }
@@ -532,3 +532,93 @@ details.help[open] summary { margin-bottom: 0.25rem; }
 .fix-list { margin: 0; padding-left: 1.125rem; display: grid; gap: 0.25rem; font-size: 0.9375rem; }
 .radio-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
 .quo-steps { margin: 0 0 0.5rem; padding-left: 1.25rem; display: grid; gap: 0.375rem; line-height: 1.5; }
+
+/* ══ Phones and small tablets ════════════════════════════════════════════════════════════
+   Everything from here applies below 960px only (where the desktop sidebar doesn't show),
+   so the desktop layout is untouched. */
+.mbar, .tabbar, .nav-backdrop, .nav-close { display: none; }
+
+@media (max-width: 959px) {
+  .shell { display: block; }
+
+  /* Top bar: wordmark and Menu. */
+  .mbar { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 40;
+    height: calc(3.25rem + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 1rem 0;
+    background: var(--surface); border-bottom: 1px solid var(--line); }
+  .mbar-menu { display: inline-flex; align-items: center; gap: 0.375rem; height: 2.75rem; padding: 0 0.75rem; margin-right: -0.625rem;
+    background: none; border: 0; border-radius: 10px; font: 700 0.9375rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
+  .mbar-menu:active { background: var(--paper); }
+
+  /* The sidebar becomes a drawer that slides in from the left. */
+  .side { position: fixed; inset: 0 auto 0 0; width: min(20rem, 86vw); z-index: 60; overflow-y: auto; overscroll-behavior: contain;
+    border-bottom: 0; border-right: 1px solid var(--line);
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-102%); visibility: hidden; transition: transform 0.22s ease, visibility 0s linear 0.22s; }
+  html.nav-open .side { transform: none; visibility: visible; transition: transform 0.22s ease; box-shadow: 0 0 40px var(--shadow); }
+  html.nav-open { overflow: hidden; }
+  .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.42); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+  html.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
+  /* While the drawer is open, a close (X) button sits beside it, above the dimmed page. */
+  .nav-close { display: none; position: fixed; top: calc(0.25rem + env(safe-area-inset-top, 0px)); right: 0.5rem; z-index: 70; width: 2.75rem; height: 2.75rem; place-items: center; background: none; border: 0; border-radius: 10px; color: #fff; cursor: pointer; }
+  html.nav-open .nav-close { display: grid; }
+  .side { width: min(19rem, 80vw); }
+  .side-seq-name { white-space: normal; overflow-wrap: anywhere; }
+  .side-nav > .side-link { display: none; }           /* the main places live in the tab bar */
+  .side-actions { margin-top: 0; }
+  .side-tree { max-height: none; }
+  .side-seq, .side-folder-toggle { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+  .side-foot .btn-quiet { padding: 0.625rem 0; }
+  .theme-switch button { width: 2.75rem; height: 2.5rem; }
+  .cog { width: 2.75rem; height: 2.75rem; }
+
+  /* Bottom tab bar: the main places, within thumb reach. */
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; inset: auto 0 0 0; z-index: 40;
+    background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .tabbar a { display: grid; justify-items: center; align-content: center; gap: 0.1875rem; min-height: 3.5rem; padding: 0.375rem 0.125rem;
+    font-size: 0.6875rem; font-weight: 700; color: var(--muted); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .tabbar a[aria-current='page'] { color: var(--go-hover); }
+  .shell-main { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+
+  /* Pages: tighter edges, nothing wider than the screen. */
+  .page { padding: 1.5rem 1rem 2.5rem; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+  .editor { padding: 1.25rem 1rem 3rem; grid-template-columns: minmax(0, 1fr); }
+  /* Sequence editor: the name gets its own line, Pause and Save a full-width row. */
+  .editor-title { flex: 1 1 100%; }
+  .title-input { width: 100%; min-width: 0; font-size: 1.375rem; }
+  .editor-actions { width: 100%; }
+  .editor-actions .btn { flex: 1; }
+  .step-top { flex-wrap: wrap; row-gap: 0.5rem; }
+  .icon-btn { width: 2.75rem; height: 2.75rem; }
+  .page-head { align-items: stretch; }
+  .page-head > * { min-width: 0; }
+  .tabs { width: 100%; }
+
+  /* Comfortable taps, and 16px fields so iPhones don't zoom in when you tap one. */
+  .input, .input-sm, select.input, textarea.input { font-size: 1rem; }
+  .input-sm, .btn-sm { height: 2.75rem; }
+  .tabs button, .tabs a { padding: 0.75rem 0.5rem; flex: 1 1 auto; text-align: center; font-size: 0.875rem; }
+  .seg button { padding: 0 0.75rem; min-height: 2.5rem; }
+  .page .btn-quiet, .editor .btn-quiet { padding: 0.625rem 0.25rem; min-height: 2.75rem; }
+  .title-input { min-height: 2.75rem; }
+  /* A search or filter box shares its line with its button. */
+  .page form.row-inline > .input:first-child { flex: 1 1 8rem; min-width: 0; width: auto !important; max-width: none !important; }
+}
+
+/* Tables become one card per row on phones: each value is labelled with its column
+   heading (added by MobileNav), and the buttons are always in view. */
+@media (max-width: 700px) {
+  .table-wrap { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table tr { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 0.625rem; }
+  .table td, .table tr:last-child td { border: 0; padding: 0.3125rem 0; overflow-wrap: anywhere; }
+  .table td[data-label]:not([data-label='']) { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; }
+  .table td[data-label]:not([data-label=''])::before { content: attr(data-label); color: var(--muted); font-size: 0.8125rem; font-weight: 700; }
+  .table td:first-child[data-label] { display: block; font-size: 1.0625rem; padding-bottom: 0.4375rem; }
+  .table td:first-child[data-label]::before { content: none; }
+  .table td:empty { display: none; }
+  .table td.detail { max-width: none; }
+  .table td > .badge, .table td > .btn-quiet, .table td > a { justify-self: start; }
+  .table td .btn-quiet { text-align: left; }
+  .table tr.row-sub { border-style: dashed; }
+}

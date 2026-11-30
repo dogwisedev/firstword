@@ -10,6 +10,7 @@ import { ImpersonationBanner } from '@/components/backstage';
 import { backstageHrefFor } from '@/lib/backstage/guard';
 import { sourceOf } from '@/lib/contacts/source';
 import { SettingsLink } from '@/components/section-tabs';
+import { MobileNav } from '@/components/mobile-nav';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user, session, ctx } = await requireWorkspace();
@@ -17,7 +18,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { folders, sequences } = await listSequences(ctx.tenantId);
   return (
     <div className="shell">
-      <aside className="side">
+      <MobileNav showContacts={sourceOf(ctx) === 'firstword'} />
+      <aside className="side" id="app-side">
         <div className="side-head">
           <Wordmark href="/app" />
           <Link href="/onboarding" className="side-workspace" title="Switch workspace">{ctx.tenant.name}</Link>

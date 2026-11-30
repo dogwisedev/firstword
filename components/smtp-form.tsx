@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 export function SmtpForm({ initial }: { initial: { email: string; host: string; port: number; imapHost: string; imapPort: number } }) {
   const router = useRouter();
   const [email, setEmail] = useState(initial.email);
-  const [username, setUsername] = useState(initial.email);
+  const [username, setUsername] = useState(initial.email);   // browsers may auto-fill a saved login here; the notice below catches it
   const [userTouched, setUserTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
@@ -32,9 +32,12 @@ export function SmtpForm({ initial }: { initial: { email: string; host: string; 
           </select></label>
       </div>
       <label className="field"><span><strong>Username</strong></span>
-        <input className="input" required value={username} onChange={e => { setUsername(e.target.value); setUserTouched(true); }} autoCapitalize="none" spellCheck={false} /></label>
+        <input className="input" name="mailbox-login" required value={username} onChange={e => { setUsername(e.target.value); setUserTouched(true); }} autoComplete="off" data-1p-ignore data-lpignore="true" autoCapitalize="none" spellCheck={false} /></label>
+      {username.trim() && email.trim() && username.trim().toLowerCase() !== email.trim().toLowerCase() && (
+        <p className="notice notice-info">The username is usually the same as your email address ({email.trim()}). If your browser filled in a different login, change it, and type this mailbox’s own password below.</p>)}
       <label className="field"><span><strong>Password</strong></span>
-        <input className="input" name="password" type="password" required autoComplete="off" /></label>
+        <input className="input" name="password" type="password" required autoComplete="new-password" data-1p-ignore data-lpignore="true" /></label>
+      <p className="hint" style={{ margin: 0 }}>The password for this mailbox at your email provider (the one you use for its webmail), not your Firstword or Google password.</p>
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend><strong>Stop sequences when people reply</strong></legend>
         <p className="hint" style={{ margin: 0 }}>Add your incoming (IMAP) server and Firstword checks your inbox every few minutes for replies to its emails. It only looks at new messages’ headers, never their content. Leave it empty to skip.</p>

@@ -40,7 +40,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <tr key={e.id}>
               <td className="nowrap">{time(e.at)}</td>
               <td><span className={TONE[e.type] ?? 'badge'}>{LABEL[e.type]}</span></td>
-              <td>{e.contactId ? (portal ? <a href={`https://app.hubspot.com/contacts/${portal}/record/0-1/${e.contactId}`} target="_blank" rel="noopener">{e.contactId}</a> : e.contactId) : ''}</td>
+              <td>{e.contactName || e.contactAddress ? <>{e.contactName ?? e.contactAddress}{e.contactName && e.contactAddress ? <div className="hint">{e.contactAddress}</div> : null}</>
+                : e.contactId ? (portal ? <a href={`https://app.hubspot.com/contacts/${portal}/record/0-1/${e.contactId}`} target="_blank" rel="noopener">{e.contactId}</a> : e.contactId) : ''}</td>
               <td className="detail">{e.detail}</td>
               <td>{e.campaignId ? <Link href={`/app/sequences/${e.campaignId}`}>{e.campaign}</Link> : ''}</td>
             </tr>))}</tbody>

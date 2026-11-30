@@ -6,6 +6,7 @@ import './globals.css';
 
 /** The phone's browser bar matches the page, light or dark. */
 export const viewport = {
+  viewportFit: 'cover' as const,   // lets the phone layout clear the notch and home bar
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#F7F8F6' },
     { media: '(prefers-color-scheme: dark)', color: '#141A20' },
