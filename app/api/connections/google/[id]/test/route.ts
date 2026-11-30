@@ -5,11 +5,12 @@ import { GmailNotConnectedError, GmailSendError } from '@/lib/integrations/googl
 import { getMailbox, mailboxLabel, sendFromMailbox } from '@/lib/integrations/mailbox';
 import { SmtpError, markSmtpBroken } from '@/lib/integrations/smtp/connection';
 
-export const POST = withWorkspace(async ({ user, ctx }, req, { params }: { params: Promise<{ id: string }> }) => {
+export const POST = withWorkspace(async ({ user, role, ctx }, req, { params }: { params: Promise<{ id: string }> }) => {
   const bad = originCheck(req); if (bad) return bad;
   const c = await getMailbox(ctx.tenantId, (await params).id);
   if (!c) return fail(404, 'not_found');
-  if (c.userId !== user.id) return fail(403, 'forbidden', { problems: ['Only the person who connected this mailbox can send a test from it.'] });
+  // The test only ever goes to the person asking, so owners and admins may test any mailbox.
+  if (c.userId !== user.id && role === 'member') return fail(403, 'forbidden', { problems: ['Only the person who connected this mailbox, or an owner or admin, can send a test from it.'] });
   const via = mailboxLabel(c);
   try {
     await sendFromMailbox(c, {

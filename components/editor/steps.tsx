@@ -47,6 +47,8 @@ function StepCard({ step, index, count, props, stats, onChange, onMove, onRemove
   step: EStep; index: number; count: number; props: Props; stats: VersionStats[];
   onChange: (p: Partial<EStep>) => void; onMove: (d: -1 | 1) => void; onRemove: () => void;
 }) {
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const lastFocus = useRef<'subject' | 'body'>('body');
@@ -131,11 +133,20 @@ function StepCard({ step, index, count, props, stats, onChange, onMove, onRemove
       <footer className="step-foot">
         {kind === 'marketing' ? <span className="hint">Add fields to the design in the builder. The subject can use fields too.</span> : null}
         <FieldPicker props={props} onPick={insert} />
+        {step.channel === 'email' && <button type="button" className="btn btn-quiet" disabled={sendingTest} onClick={async () => {
+          setSendingTest(true); setTestMsg(null);
+          const r = await fetch('/api/sequences/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ format: kind === 'marketing' ? 'design' : 'text', subject: ver.subject ?? '', body: ver.body ?? '', designId: ver.designId ?? null }) });
+          const d = await r.json().catch(() => ({}));
+          setSendingTest(false);
+          setTestMsg(r.ok ? { ok: true, text: `Test sent to ${d.to} from ${d.from}, filled in as ${d.sample}.` } : { ok: false, text: d.problems?.[0] ?? 'Couldn’t send the test.' });
+        }}>{sendingTest ? 'Sending…' : 'Send test to me'}</button>}
         {!testing && <button type="button" className="btn btn-quiet ab-start" onClick={addVersion}>+ A/B test</button>}
         {sms && <span className={`hint ${sms.chars > 1600 ? 'text-error' : ''}`}>
           {sms.chars} characters, {sms.segments} {sms.segments === 1 ? 'text' : 'texts'}{sms.unicode ? ' (emoji or special characters use more)' : ''}
         </span>}
       </footer>
+      {testMsg && <p className={`notice ${testMsg.ok ? 'notice-info' : 'notice-error'}`} role={testMsg.ok ? 'status' : 'alert'}>{testMsg.text}</p>}
     </article>
   );
 }

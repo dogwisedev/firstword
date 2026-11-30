@@ -64,7 +64,7 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
   const gmailCell = (p: Person) => {
     const m = p.mailbox, isMe = p.email === me.email;
     // Your own Gmail can always be connected; for others it needs them to be a sender first.
-    if (!p.senderId && !(isMe && !m)) return <span className="hint">—</span>;
+    if (!p.senderId && !m && !isMe) return <span className="hint">—</span>;
     if (!m) return isMe ? <span className="row-inline">{googleReady && <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">Connect Gmail</a>}<a className="btn btn-quiet" href="/app/connections/email">Other email</a></span>
       : <span className="hint">{p.userId ? 'Not connected yet' : 'Connects after joining'}</span>;
     const own = m.userId === me.id;
@@ -72,7 +72,7 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
       <span className="row-inline">
         {m.status === 'active' ? <span className="badge badge-active">Connected</span> : <span className="badge badge-bad">Reconnect</span>}
         {m.provider === 'smtp' && <span className="hint">your provider</span>}
-        {own && m.status === 'active' && <button type="button" className="btn btn-quiet" disabled={busy === m.id} onClick={() => test(m)}>{busy === m.id ? 'Sending…' : 'Test'}</button>}
+        {(own || admin) && m.status === 'active' && <button type="button" className="btn btn-quiet" disabled={busy === m.id} onClick={() => test(m)}>{busy === m.id ? 'Sending…' : 'Test'}</button>}
         {own && m.status !== 'active' && <a className="btn btn-primary btn-sm btn-auto" href={m.provider === 'smtp' ? '/app/connections/email' : '/api/connections/google/start'}>Reconnect</a>}
         {(own || admin) && <button type="button" className="btn btn-quiet" onClick={() => disconnect(m, p.email)}>Disconnect</button>}
       </span>
