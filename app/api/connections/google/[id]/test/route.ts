@@ -1,24 +1,27 @@
-// POST /api/connections/google/:id/test — sends a test email from this mailbox to the person asking.
+// POST /api/connections/google/:id/test — sends a test email from this mailbox (Gmail or SMTP) to the person asking.
 import { withWorkspace } from '@/lib/auth/session';
 import { fail, json, originCheck } from '@/lib/core/api';
-import { getGmailConnection, GmailNotConnectedError, GmailSendError, sendViaGmail } from '@/lib/integrations/google/connection';
+import { GmailNotConnectedError, GmailSendError } from '@/lib/integrations/google/connection';
+import { getMailbox, mailboxLabel, sendFromMailbox } from '@/lib/integrations/mailbox';
+import { SmtpError, markSmtpBroken } from '@/lib/integrations/smtp/connection';
 
 export const POST = withWorkspace(async ({ user, ctx }, req, { params }: { params: Promise<{ id: string }> }) => {
   const bad = originCheck(req); if (bad) return bad;
-  const id = (await params).id;
-  const c = await getGmailConnection(ctx.tenantId, id);
+  const c = await getMailbox(ctx.tenantId, (await params).id);
   if (!c) return fail(404, 'not_found');
   if (c.userId !== user.id) return fail(403, 'forbidden', { problems: ['Only the person who connected this mailbox can send a test from it.'] });
+  const via = mailboxLabel(c);
   try {
-    await sendViaGmail(ctx.tenantId, id, {
+    await sendFromMailbox(c, {
       to: user.email, fromName: user.name, subject: 'Firstword test email',
-      text: `This is a test from Firstword.\n\nIt was sent from ${c.externalAccountId} through Gmail, which means your sequences can send from this address.`,
-      html: `<p>This is a test from Firstword.</p><p>It was sent from <strong>${c.externalAccountId}</strong> through Gmail, which means your sequences can send from this address.</p>`,
+      text: `This is a test from Firstword.\n\nIt was sent from ${c.externalAccountId} through ${via}, which means your sequences can send from this address.`,
+      html: `<p>This is a test from Firstword.</p><p>It was sent from <strong>${c.externalAccountId}</strong> through ${via}, which means your sequences can send from this address.</p>`,
     });
     return json({ ok: true, to: user.email });
   } catch (err) {
     if (err instanceof GmailNotConnectedError) return fail(409, err.reason, { problems: ['Gmail needs reconnecting. Click Reconnect, then try again.'] });
     if (err instanceof GmailSendError) return fail(502, 'gmail_rejected', { problems: [`Gmail refused the email (${err.status}).`] });
+    if (err instanceof SmtpError) { if (err.kind === 'auth') await markSmtpBroken(c, err.message); return fail(502, 'smtp_' + err.kind, { problems: [err.message] }); }
     throw err;
   }
 });

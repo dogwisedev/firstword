@@ -64,6 +64,13 @@
       "when": 1792423746779,
       "tag": "0008_quo_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796044998245,
+      "tag": "0009_smtp_mailboxes",
+      "breakpoints": true
     }
   ]
 }

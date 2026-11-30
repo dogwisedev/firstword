@@ -25,7 +25,7 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 
 // ── Enums ───────────────────────────────────────────────────────────────────
 export const tenantStatus = pgEnum('tenant_status', ['trialing', 'active', 'past_due', 'suspended', 'cancelled']);
-export const provider = pgEnum('provider', ['hubspot', 'quo', 'google']);
+export const provider = pgEnum('provider', ['hubspot', 'quo', 'google', 'smtp']);
 export const connectionStatus = pgEnum('connection_status', ['active', 'needs_reauth', 'revoked']);
 export const campaignStatus = pgEnum('campaign_status', ['draft', 'active', 'paused', 'archived']);
 export const senderRule = pgEnum('sender_rule', ['deal_owner', 'contact_owner', 'fixed']);

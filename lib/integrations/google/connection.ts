@@ -1,6 +1,6 @@
 // lib/integrations/google/connection.ts — each sender's own Gmail: connect, keep the token
 // fresh, send through it, disconnect. One row per mailbox in `connections` (provider 'google').
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, inArray } from 'drizzle-orm';
 import { db, schema } from '../../core/db';
 import { decrypt, encrypt } from '../../core/crypto';
 import { acquireLock } from '../../core/redis';
@@ -22,8 +22,9 @@ const C = schema.connections;
 export async function getGmailConnection(tenantId: string, connectionId: string) {
   return (await db().select().from(C).where(and(eq(C.tenantId, tenantId), eq(C.id, connectionId), eq(C.provider, 'google'))).limit(1))[0] ?? null;
 }
+/** Every sending mailbox (Gmail and SMTP); the name stays for the pages that use it. */
 export async function listGmailConnections(tenantId: string) {
-  return db().select().from(C).where(and(eq(C.tenantId, tenantId), eq(C.provider, 'google')));
+  return db().select().from(C).where(and(eq(C.tenantId, tenantId), inArray(C.provider, ['google', 'smtp'])));
 }
 
 /** Completes the Google consent screen: stores the mailbox and links it to the matching sender. */

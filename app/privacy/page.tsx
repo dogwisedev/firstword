@@ -32,6 +32,7 @@ export default function Privacy() {
           <li>We use data to run Firstword for the business that signed up, and for nothing else. We don’t sell personal data, show ads, or use customer data to train AI models.</li>
           <li>When you connect an email account, Firstword can only <em>send</em> email as you. It can’t read your inbox.</li>
           <li>Passwords are stored as one-way hashes, and access tokens for connected accounts are encrypted.</li>
+          <li>If you connect a mailbox by its SMTP settings, its password is encrypted the same way, used only to send the emails your sequences and tests send, and deleted when you disconnect it.</li>
           <li>You can see, export, correct or delete your data. Ask us at {mail}.</li>
         </ul>
 
@@ -121,7 +122,7 @@ export default function Privacy() {
         </ul>
 
         <h2 id="p10">10. How we protect it</h2>
-        <p>Data is encrypted in transit (TLS) and at rest. Access tokens for connected accounts are additionally encrypted with keys kept separate from the database. Each business’s data is kept separate from every other’s. Staff access to customer accounts is limited, needs a stated reason, expires after an hour, and is recorded in the customer’s audit log. If a breach affects your data, we’ll tell you without undue delay, and within 72 hours where the law requires.</p>
+        <p>Data is encrypted in transit (TLS) and at rest. Access tokens and mailbox passwords for connected accounts are additionally encrypted with keys kept separate from the database. Each business’s data is kept separate from every other’s. Staff access to customer accounts is limited, needs a stated reason, expires after an hour, and is recorded in the customer’s audit log. If a breach affects your data, we’ll tell you without undue delay, and within 72 hours where the law requires.</p>
 
         <h2 id="p11">11. Your rights</h2>
         <p>Depending on where you live, you can ask us to: tell you what data we hold and give you a copy; correct it; delete it; send it to you or another service in a usable format; restrict or object to how we use it; and withdraw consent you gave. In the EU and UK you can also complain to your data protection authority (in the UK, the Information Commissioner’s Office). California and other US state residents have similar rights; we don’t sell or “share” personal information as those laws define it, and we won’t treat you differently for using your rights.</p>

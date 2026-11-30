@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { SenderProfile } from './sender-profile';
 
 type Role = 'owner' | 'admin' | 'member';
-type Mailbox = { id: string; status: 'active' | 'needs_reauth' | 'revoked'; userId: string | null };
+type Mailbox = { id: string; status: 'active' | 'needs_reauth' | 'revoked'; userId: string | null; provider?: 'google' | 'smtp' | string };
 export type Person = {
   email: string; name: string | null; inHubSpot: boolean;
   memberId?: string; userId?: string; role?: string; joinedAt?: string;
@@ -65,14 +65,15 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
     const m = p.mailbox, isMe = p.email === me.email;
     // Your own Gmail can always be connected; for others it needs them to be a sender first.
     if (!p.senderId && !(isMe && !m)) return <span className="hint">—</span>;
-    if (!m) return isMe && googleReady ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">Connect Gmail</a>
+    if (!m) return isMe ? <span className="row-inline">{googleReady && <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">Connect Gmail</a>}<a className="btn btn-quiet" href="/app/connections/email">Other email</a></span>
       : <span className="hint">{p.userId ? 'Not connected yet' : 'Connects after joining'}</span>;
     const own = m.userId === me.id;
     return (
       <span className="row-inline">
         {m.status === 'active' ? <span className="badge badge-active">Connected</span> : <span className="badge badge-bad">Reconnect</span>}
+        {m.provider === 'smtp' && <span className="hint">your provider</span>}
         {own && m.status === 'active' && <button type="button" className="btn btn-quiet" disabled={busy === m.id} onClick={() => test(m)}>{busy === m.id ? 'Sending…' : 'Test'}</button>}
-        {own && m.status !== 'active' && <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">Reconnect</a>}
+        {own && m.status !== 'active' && <a className="btn btn-primary btn-sm btn-auto" href={m.provider === 'smtp' ? '/app/connections/email' : '/api/connections/google/start'}>Reconnect</a>}
         {(own || admin) && <button type="button" className="btn btn-quiet" onClick={() => disconnect(m, p.email)}>Disconnect</button>}
       </span>
     );
@@ -81,13 +82,13 @@ export function PeopleView({ me, myRole, googleReady, notice, appUrl, people, or
   return (
     <main className="page page-wide">
       <header className="page-head"><div><h1>Team</h1>
-        <p>{hub ? 'Your people and your HubSpot users in one list.' : 'Your people.'} Each person sends from their own Gmail, so replies come straight back to them.</p></div></header>
+        <p>{hub ? 'Your people and your HubSpot users in one list.' : 'Your people.'} Each person sends from their own mailbox, so replies come straight back to them.</p></div></header>
       {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
       {mine && !mine.mailbox && googleReady && (
         <div className="card callout">
           <div><h2>Connect your Gmail</h2><p>Firstword only asks Google for permission to send email as you. It can’t read your inbox. If Google says it hasn’t verified Firstword yet, click <strong>Advanced</strong>, then <strong>Go to Firstword</strong>.</p></div>
-          <a className="btn btn-primary btn-auto" href="/api/connections/google/start">Connect Gmail</a>
+          <div className="row-inline"><a className="btn btn-primary btn-auto" href="/api/connections/google/start">Connect Gmail</a><a className="btn btn-quiet" href="/app/connections/email">Not on Gmail? Connect another email</a></div>
         </div>
       )}
 

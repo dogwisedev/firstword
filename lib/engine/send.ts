@@ -12,7 +12,9 @@ import { ceilings, clamp, perRun, warmupCap } from '../core/limits';
 import { zonedMidnight } from '../core/time';
 import { readRecords, logEmail } from '../integrations/hubspot/records';
 import { contactsForSending, defaultSenderId, sourceOf } from '../contacts/source';
-import { sendViaGmail, GmailNotConnectedError, GmailSendError } from '../integrations/google/connection';
+import { GmailNotConnectedError, GmailSendError } from '../integrations/google/connection';
+import { sendFromMailbox, MAILBOX_PROVIDERS } from '../integrations/mailbox';
+import { SmtpError, markSmtpBroken } from '../integrations/smtp/connection';
 import { fillFields, fieldsUsed, textToHtml, trackLinks, addBeforeBodyEnd, marketingFooter, openPixel, type Values } from './render';
 import { hubspotTimezone, nextSendTime } from './schedule';
 import { recordEvent } from './events';
@@ -47,7 +49,7 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
   const designIds = [...new Set(steps.flatMap(s => versionsOf(s).map(v => v.designId)).filter((x): x is string => !!x))];
   const designs = new Map((designIds.length ? await db().select().from(DE).where(and(eq(DE.tenantId, ctx.tenantId), inArray(DE.id, designIds))) : []).map(d => [d.id, d]));
   const senders = await db().select().from(SE).where(and(eq(SE.tenantId, ctx.tenantId), eq(SE.active, true)));
-  const mailboxes = new Map((await db().select().from(CO).where(and(eq(CO.tenantId, ctx.tenantId), eq(CO.provider, 'google')))).map(m => [m.id, m]));
+  const mailboxes = new Map((await db().select().from(CO).where(and(eq(CO.tenantId, ctx.tenantId), inArray(CO.provider, [...MAILBOX_PROVIDERS])))).map(m => [m.id, m]));
 
   const templates = steps.flatMap(s => versionsOf(s).flatMap(v => [v.subject ?? '', v.body, v.designId ? designs.get(v.designId)?.html ?? '' : '']));
   const used = fieldsUsed(templates);
@@ -133,7 +135,7 @@ export async function sendDue(ctx: TenantContext, now = new Date()): Promise<Sen
       if (!email) { await end(e, 'stopped', 'Contact has no email address'); continue; }
       if (contact.optedOut || suppressed.has(email)) { await end(e, 'stopped', 'Contact unsubscribed'); continue; }
       const box = sender.mailboxConnectionId ? mailboxes.get(sender.mailboxConnectionId) : undefined;
-      if (!box || box.status !== 'active') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to connect Gmail`, true); continue; }
+      if (!box || box.status !== 'active') { await wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to connect their email`, true); continue; }
 
       const connectedAt = new Date(String((box.meta as { connectedAt?: string }).connectedAt ?? box.createdAt));
       const dayCap = ctx.settings.warmupEnabled ? warmupCap(ctx.limits.emailsPerSenderPerDay, connectedAt, now) : ctx.limits.emailsPerSenderPerDay;
@@ -195,7 +197,7 @@ async function sendStep(ctx: TenantContext, a: {
   await db().insert(M).values({ id: messageId, tenantId: ctx.tenantId, enrollmentId: e.id, campaignId: c.id, stepId: step.id, senderId: sender.id,
     channel: 'email', contactId: e.contactId, toAddress: email, status: 'sent', sentAt: now, variant: version.key });
   try {
-    const r = await sendViaGmail(ctx.tenantId, box.id, {
+    const r = await sendFromMailbox(box, {
       to: email, fromName: sender.name, subject, text, html,
       unsubscribeUrl: `${app}/api/unsubscribe/${unsub}`, headers: { 'X-Firstword-Message': messageId },
     });
@@ -212,6 +214,8 @@ async function sendStep(ctx: TenantContext, a: {
     const msg = (err as Error).message.slice(0, 300);
     await db().update(M).set({ status: 'failed', error: msg }).where(eq(M.id, messageId));
     if (err instanceof GmailNotConnectedError) { await a.wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to reconnect Gmail`, true); return; }
+    if (err instanceof SmtpError && err.kind === 'auth') { await markSmtpBroken(box, err.message); await a.wait(e, new Date(now.getTime() + RETRY_LATER_MS), `${sender.name ?? sender.email} needs to reconnect their email: the password stopped working`, true); return; }
+    if (err instanceof SmtpError && err.kind === 'rejected') { await a.end(e, 'failed', err.message); return; }
     if (err instanceof GmailSendError && err.status >= 400 && err.status < 500 && err.status !== 429) { await a.end(e, 'failed', `Gmail refused the email (${err.status})`); return; }
     if (e.attempts + 1 >= MAX_ATTEMPTS) { await a.end(e, 'failed', `Gave up after ${MAX_ATTEMPTS} tries: ${msg}`); return; }
     await a.wait(e, new Date(now.getTime() + 15 * 60000 * (e.attempts + 1)), msg, true);

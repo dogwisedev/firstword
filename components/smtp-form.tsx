@@ -1,0 +1,42 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+export function SmtpForm({ initial }: { initial: { email: string; host: string; port: number } }) {
+  const router = useRouter();
+  const [email, setEmail] = useState(initial.email);
+  const [username, setUsername] = useState(initial.email);
+  const [userTouched, setUserTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  return (
+    <form className="stack" onSubmit={async e => {
+      e.preventDefault(); setBusy(true); setMsg(null);
+      const d = new FormData(e.currentTarget);
+      const r = await fetch('/api/connections/smtp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, username, host: d.get('host'), port: Number(d.get('port')), password: d.get('password') }) });
+      const data = await r.json().catch(() => ({}));
+      setBusy(false);
+      if (!r.ok) { setMsg({ kind: 'error', text: data.problems?.[0] ?? 'That didn’t work. Check the settings and try again.' }); return; }
+      setMsg({ kind: 'info', text: data.linkedSender ? 'Connected. Send yourself a test from the Team page.' : 'Connected. Note: this address doesn’t match a sender in this workspace yet.' });
+      router.push('/app/team'); router.refresh();
+    }}>
+      <label className="field"><span><strong>Your email address</strong></span>
+        <input className="input" type="email" required value={email} onChange={e => { setEmail(e.target.value); if (!userTouched) setUsername(e.target.value); }} /></label>
+      <div className="row-inline" style={{ alignItems: 'flex-end' }}>
+        <label className="field" style={{ flex: 3 }}><span><strong>Outgoing (SMTP) server</strong></span>
+          <input className="input" name="host" required defaultValue={initial.host} placeholder="smtp.yourprovider.com" autoCapitalize="none" spellCheck={false} /></label>
+        <label className="field" style={{ flex: 1 }}><span><strong>Port</strong></span>
+          <select className="input" name="port" defaultValue={String(initial.port)}>
+            <option value="465">465 (SSL)</option><option value="587">587 (STARTTLS)</option><option value="2525">2525</option>
+          </select></label>
+      </div>
+      <label className="field"><span><strong>Username</strong></span>
+        <input className="input" required value={username} onChange={e => { setUsername(e.target.value); setUserTouched(true); }} autoCapitalize="none" spellCheck={false} /></label>
+      <label className="field"><span><strong>Password</strong></span>
+        <input className="input" name="password" type="password" required autoComplete="off" /></label>
+      {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
+      <div><button className="btn btn-primary btn-auto" disabled={busy}>{busy ? 'Checking with your provider…' : 'Connect'}</button></div>
+    </form>
+  );
+}

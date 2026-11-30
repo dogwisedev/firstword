@@ -1,8 +1,8 @@
 // lib/team/store.ts — a workspace's people and pending invitations.
-import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db, schema } from '../core/db';
 import { member, user, invitation } from '../../db/auth-schema';
-import { disconnectGmail } from '../integrations/google/connection';
+import { disconnectMailbox } from '../integrations/mailbox';
 
 export async function listTeam(tenantId: string) {
   const [members, invites] = await Promise.all([
@@ -22,8 +22,8 @@ export async function getMember(tenantId: string, memberId: string) {
 /** After removal: their mailboxes in this workspace are disconnected (and revoked at Google). */
 export async function cleanUpRemovedMember(tenantId: string, userId: string): Promise<number> {
   const boxes = await db().select({ id: schema.connections.id }).from(schema.connections)
-    .where(and(eq(schema.connections.tenantId, tenantId), eq(schema.connections.provider, 'google'), eq(schema.connections.userId, userId)));
-  for (const b of boxes) await disconnectGmail(tenantId, b.id);
+    .where(and(eq(schema.connections.tenantId, tenantId), inArray(schema.connections.provider, ['google', 'smtp']), eq(schema.connections.userId, userId)));
+  for (const b of boxes) await disconnectMailbox(tenantId, b.id);
   return boxes.length;
 }
 

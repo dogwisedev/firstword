@@ -40,7 +40,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     const p = row(s.email);
     Object.assign(p, { inHubSpot: true, senderId: s.id, bookingLink: s.bookingLink, fields: s.fields ?? {}, name: p.name ?? s.name });
   }
-  for (const m of mailboxes) { const p = people.get(m.externalAccountId.toLowerCase()); if (p) p.mailbox = { id: m.id, status: m.status, userId: m.userId }; }
+  for (const m of mailboxes) { const p = people.get(m.externalAccountId.toLowerCase()); if (p) p.mailbox = { id: m.id, status: m.status, userId: m.userId, provider: m.provider }; }
   const list = [...people.values()].sort((a, b) => (ORDER[a.role ?? ''] ?? 3) - (ORDER[b.role ?? ''] ?? 3) || (a.name ?? a.email).localeCompare(b.name ?? b.email));
   const orphans = mailboxes.filter(m => !people.has(m.externalAccountId.toLowerCase())).map(m => ({ id: m.id, email: m.externalAccountId, status: m.status, userId: m.userId }));
 

@@ -60,7 +60,8 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
     getQuo(ctx.tenantId),
   ]);
   const senders = hubspot ? (await db().select({ n: count() }).from(schema.senders).where(and(eq(schema.senders.tenantId, ctx.tenantId), eq(schema.senders.active, true))))[0]?.n ?? 0 : 0;
-  const myGmail = mailboxes.find(m => m.userId === user.id);
+  const myGmail = mailboxes.find(m => m.userId === user.id && m.provider === 'google');
+  const mySmtp = mailboxes.find(m => m.userId === user.id && m.provider === 'smtp');
   const hubDomain = (hubspot?.meta as { hubDomain?: string } | undefined)?.hubDomain;
 
   const notice = sp.hubspot === 'connected'
@@ -108,6 +109,10 @@ export default async function AppHome({ searchParams }: { searchParams: Promise<
           : { name: 'Gmail', state: 'available', text: myGmail ? 'Your Gmail needs reconnecting.' : 'Send from your own Gmail or Google Workspace address, so replies come straight to you.',
               // Straight to Google: Team is for managing, not the only way in.
               action: googleConfigured() ? <a className="btn btn-primary btn-sm btn-auto" href="/api/connections/google/start">{myGmail ? 'Reconnect' : 'Connect Gmail'}</a> : undefined },
+        mySmtp ? { name: 'Other email', state: mySmtp.status === 'active' ? 'on' : 'available', text: mySmtp.status === 'active' ? <>Sending as {mySmtp.externalAccountId} through your email provider.</> : 'Your email provider stopped accepting the password.',
+            action: <a className={`btn btn-sm btn-auto ${mySmtp.status === 'active' ? 'btn-secondary' : 'btn-primary'}`} href="/app/connections/email">{mySmtp.status === 'active' ? 'Manage' : 'Reconnect'}</a> }
+          : { name: 'Other email', state: 'available', text: 'Any other mailbox with SMTP settings: DonDominio, IONOS, Zoho, GoDaddy email and more.',
+            action: <a className="btn btn-secondary btn-sm btn-auto" href="/app/connections/email">Connect</a> },
         { name: 'Outlook', state: 'soon', text: 'Microsoft 365, Outlook.com and Hotmail.' },
       ]} />
       <Section title="Text messages" question="Which number should texts come from?" options={[
