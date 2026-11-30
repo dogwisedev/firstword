@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export function SmtpForm({ initial }: { initial: { email: string; host: string; port: number } }) {
+export function SmtpForm({ initial }: { initial: { email: string; host: string; port: number; imapHost: string; imapPort: number } }) {
   const router = useRouter();
   const [email, setEmail] = useState(initial.email);
   const [username, setUsername] = useState(initial.email);
@@ -14,7 +14,7 @@ export function SmtpForm({ initial }: { initial: { email: string; host: string; 
       e.preventDefault(); setBusy(true); setMsg(null);
       const d = new FormData(e.currentTarget);
       const r = await fetch('/api/connections/smtp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, username, host: d.get('host'), port: Number(d.get('port')), password: d.get('password') }) });
+        body: JSON.stringify({ email, username, host: d.get('host'), port: Number(d.get('port')), password: d.get('password'), imapHost: d.get('imapHost'), imapPort: Number(d.get('imapPort')) }) });
       const data = await r.json().catch(() => ({}));
       setBusy(false);
       if (!r.ok) { setMsg({ kind: 'error', text: data.problems?.[0] ?? 'That didn’t work. Check the settings and try again.' }); return; }
@@ -35,6 +35,16 @@ export function SmtpForm({ initial }: { initial: { email: string; host: string; 
         <input className="input" required value={username} onChange={e => { setUsername(e.target.value); setUserTouched(true); }} autoCapitalize="none" spellCheck={false} /></label>
       <label className="field"><span><strong>Password</strong></span>
         <input className="input" name="password" type="password" required autoComplete="off" /></label>
+      <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend><strong>Stop sequences when people reply</strong></legend>
+        <p className="hint" style={{ margin: 0 }}>Add your incoming (IMAP) server and Firstword checks your inbox every few minutes for replies to its emails. It only looks at new messages’ headers, never their content. Leave it empty to skip.</p>
+        <div className="row-inline" style={{ alignItems: 'flex-end' }}>
+          <label className="field" style={{ flex: 3 }}><span><strong>Incoming (IMAP) server</strong></span>
+            <input className="input" name="imapHost" defaultValue={initial.imapHost} placeholder="imap.yourprovider.com" autoCapitalize="none" spellCheck={false} /></label>
+          <label className="field" style={{ flex: 1 }}><span><strong>Port</strong></span>
+            <select className="input" name="imapPort" defaultValue={String(initial.imapPort)}><option value="993">993 (SSL)</option><option value="143">143 (STARTTLS)</option></select></label>
+        </div>
+      </fieldset>
       {msg && <p className={`notice notice-${msg.kind}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
       <div><button className="btn btn-primary btn-auto" disabled={busy}>{busy ? 'Checking with your provider…' : 'Connect'}</button></div>
     </form>

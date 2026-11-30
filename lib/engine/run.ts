@@ -6,6 +6,7 @@ import { getHubSpotConnection } from '../integrations/hubspot/connection';
 import { runTriggers, type TriggerSummary } from './triggers';
 import { syncQuoContactsIfDue } from '../integrations/quo/contacts';
 import { checkReplies } from './replies';
+import { checkMailboxReplies } from './mail-replies';
 import { sourceOf } from '../contacts/source';
 import { sendDue, type SendSummary } from './send';
 
@@ -32,6 +33,8 @@ export async function runTenant(tenantId: string): Promise<RunResult> {
     const triggers = await runTriggers(ctx);
     let replies = { replied: 0 };
     if (source === 'hubspot') try { replies = await checkReplies(ctx); } catch (err) { console.error(`[engine] ${tenantId} reply check failed`, (err as Error).message); }
+    // Replies in SMTP mailboxes' inboxes, in any kind of workspace.
+    try { replies.replied += (await checkMailboxReplies(ctx)).replied; } catch (err) { console.error(`[engine] ${tenantId} inbox reply check failed`, (err as Error).message); }
     const send = await sendDue(ctx);
     if (triggers.errors.length || send.errors.length) console.error(`[engine] ${tenantId} errors`, [...triggers.errors, ...send.errors]);
     return res('done', { triggers, replies, send });

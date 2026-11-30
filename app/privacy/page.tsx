@@ -32,7 +32,7 @@ export default function Privacy() {
           <li>We use data to run Firstword for the business that signed up, and for nothing else. We don’t sell personal data, show ads, or use customer data to train AI models.</li>
           <li>When you connect an email account, Firstword can only <em>send</em> email as you. It can’t read your inbox.</li>
           <li>Passwords are stored as one-way hashes, and access tokens for connected accounts are encrypted.</li>
-          <li>If you connect a mailbox by its SMTP settings, its password is encrypted the same way, used only to send the emails your sequences and tests send, and deleted when you disconnect it.</li>
+          <li>If you connect a mailbox by its SMTP settings, its password is encrypted the same way, used only to send the emails your sequences and tests send, and deleted when you disconnect it. If you also add its incoming (IMAP) server, Firstword reads only the headers of new messages (who sent it and which email it replies to) to stop sequences when people reply; it never downloads or stores message content.</li>
           <li>You can see, export, correct or delete your data. Ask us at {mail}.</li>
         </ul>
 

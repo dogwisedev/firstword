@@ -30,7 +30,7 @@ export function privateAddress(ip: string): boolean {
   return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
 }
 
-async function safeAddress(host: string): Promise<string> {
+export async function safeAddress(host: string): Promise<string> {
   if (!/^[a-z0-9.-]{3,253}$/i.test(host) || !host.includes('.')) throw new SmtpError('connect', 'Enter the outgoing server name, like smtp.yourprovider.com.', true);
   let ip: string;
   try { ip = isIP(host) ? host : (await lookup(host)).address; }
@@ -40,7 +40,7 @@ async function safeAddress(host: string): Promise<string> {
 }
 
 /** Turns nodemailer's errors into plain explanations. */
-function explain(err: unknown): SmtpError {
+export function explain(err: unknown): SmtpError {
   const e = err as { code?: string; responseCode?: number; message?: string };
   const msg = (e.message ?? '').slice(0, 200);
   if (e instanceof SmtpError) return e;
@@ -62,16 +62,22 @@ async function transport(s: SmtpSettings) {
 }
 
 /** Checks the settings by logging in, then saves the mailbox (password encrypted) and links the sender. */
-export async function connectSmtp(input: { tenantId: string; userId: string; email: string } & SmtpSettings) {
+export async function connectSmtp(input: { tenantId: string; userId: string; email: string; imapHost?: string; imapPort?: number } & SmtpSettings) {
   const email = input.email.trim().toLowerCase();
   const settings = { host: input.host.trim().toLowerCase(), port: input.port, username: input.username.trim(), password: input.password };
   const t = await transport(settings);
   try { await t.verify(); } catch (err) { throw explain(err); } finally { t.close(); }
+  // Optional: the incoming server, for spotting replies. Same username and password.
+  const imapHost = input.imapHost?.trim().toLowerCase() || null, imapPort = input.imapPort ?? 993;
+  if (imapHost) { const { verifyImap } = await import('./imap'); await verifyImap({ host: imapHost, port: imapPort, username: settings.username, password: settings.password }); }
 
   const existing = (await db().select().from(C).where(and(eq(C.tenantId, input.tenantId), eq(C.provider, 'smtp'), eq(C.externalAccountId, email))).limit(1))[0];
   const id = existing?.id ?? crypto.randomUUID();
   const values = { userId: input.userId, accessTokenEnc: encrypt(JSON.stringify(settings), ctxOf({ tenantId: input.tenantId, id })),
-    status: 'active' as const, lastError: null, lastErrorAt: null, meta: { email, host: settings.host, port: settings.port, connectedAt: existing ? (existing.meta as { connectedAt?: string }).connectedAt ?? new Date().toISOString() : new Date().toISOString() } };
+    status: 'active' as const, lastError: null, lastErrorAt: null, meta: { email, host: settings.host, port: settings.port,
+      connectedAt: existing ? (existing.meta as { connectedAt?: string }).connectedAt ?? new Date().toISOString() : new Date().toISOString(),
+      // Keep the inbox position when the same incoming server is saved again.
+      imap: imapHost ? { ...(((existing?.meta as { imap?: { host?: string; port?: number } })?.imap?.host === imapHost && (existing?.meta as { imap?: { port?: number } })?.imap?.port === imapPort) ? (existing!.meta as { imap: object }).imap : {}), host: imapHost, port: imapPort, error: null } : null } };
   await db().insert(C).values({ id, tenantId: input.tenantId, provider: 'smtp', externalAccountId: email, ...values })
     .onConflictDoUpdate({ target: [C.tenantId, C.provider, C.externalAccountId], set: values });
   const linked = await db().update(schema.senders).set({ mailboxConnectionId: id })
