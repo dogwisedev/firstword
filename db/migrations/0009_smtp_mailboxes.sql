@@ -1,1 +1,1 @@
-ALTER TYPE "public"."provider" ADD VALUE 'smtp';
+ALTER TYPE "public"."provider" ADD VALUE IF NOT EXISTS 'smtp';
