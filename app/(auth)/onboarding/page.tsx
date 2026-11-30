@@ -6,9 +6,10 @@ import { CreateWorkspaceForm, OpenWorkspaceButton, LogOutButton } from '@/compon
 
 export const metadata = { title: 'Set up your workspace' };
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await getSession();
-  if (!session) redirect('/login');
+  // A verification link that expired or was already used lands here with ?error=…
+  if (!session) redirect((await searchParams).error ? '/login?expired=1' : '/login');
   const workspaces = await auth.api.listOrganizations({ headers: await headers() });
 
   return (

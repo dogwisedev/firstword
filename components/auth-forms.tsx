@@ -37,6 +37,8 @@ export function SignupForm({ google, invite, email: presetEmail }: { google: boo
     const password = String(d.get('password') ?? '');
     if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`);
     const { error } = await authClient.signUp.email({ name: val(d, 'name'), email, password, callbackURL: after });
+    if (error?.code?.startsWith('USER_ALREADY_EXISTS')) throw new Error('You already have an account with this email. Log in, or reset your password if you’ve forgotten it.');
+    if (error?.status === 429) throw new Error('Too many attempts. Wait a minute, then try again.');
     if (error) throw new Error(error.message || 'Could not create the account. Try again.');
     router.push(`/check-email?email=${encodeURIComponent(email)}${invite ? `&invite=${invite}` : ''}`);
   });

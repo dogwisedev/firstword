@@ -10,7 +10,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // Only same-site paths, so the link can't send people to another website after login.
   const next = sp.next && sp.next.startsWith('/') && !sp.next.startsWith('//') ? sp.next : undefined;
   if (await getSession()) redirect(sp.invite ? `/invite/${sp.invite}` : next ?? '/app');
-  const notice = sp.reset ? 'Password updated. Log in with your new password.' : undefined;
+  const notice = sp.reset ? 'Password updated. Log in with your new password.'
+    : sp.expired ? 'That link has expired or was already used. Log in and we’ll send you a new one if your email still needs confirming.' : undefined;
   return (
     <div className="auth-form">
       <header><h1>Log in to Firstword</h1></header>

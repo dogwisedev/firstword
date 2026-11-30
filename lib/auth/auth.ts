@@ -34,8 +34,10 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    // Logging in before verifying sends a fresh link, so an expired one never strands anyone.
+    sendOnSignIn: true,
     autoSignInAfterVerification: true,
-    expiresIn: 60 * 60,
+    expiresIn: 24 * 60 * 60,          // people often sign up on a phone and open the email later
     sendVerificationEmail: async ({ user, url }) => sendEmail(verifyEmail(user.email, url)),
   },
 
